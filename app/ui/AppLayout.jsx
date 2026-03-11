@@ -138,6 +138,7 @@ function SideNav() {
   const demo = root.depth2.find((x) => x.id === "demo");
 
   const location = useLocation();
+  const isGuide = location.pathname.startsWith("/guide");
   const isPatterns = location.pathname.startsWith("/patterns");
   const isDemo = location.pathname.startsWith("/demo");
 
@@ -181,7 +182,17 @@ function SideNav() {
             {rootOpen && (
               <div id="nav-root" className="nav-panel">
                 <ul className="nav-group-list">
-                  {/* Demo (메뉴 1개) - Patterns보다 먼저 */}
+                  {/* 가이드(사전) — 데모 용어·전달 방식 설명 */}
+                  <li>
+                    <NavLink
+                      to="/guide"
+                      className={({ isActive }) => `nav-link${isActive ? " is-active" : ""}`}
+                      aria-current={isGuide ? "page" : undefined}
+                    >
+                      <span>가이드 (사전)</span>
+                    </NavLink>
+                  </li>
+                  {/* Demo */}
                   <li>
                     <NavLink
                       to="/demo"

@@ -2,6 +2,7 @@ import React from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { AppLayout } from "./ui/AppLayout.jsx";
+import { InteractionGuidePage } from "./ui/pages/guide/InteractionGuidePage.jsx";
 import { PatternsBasicsFadePage } from "./ui/pages/patterns/PatternsBasicsFadePage.jsx";
 import { DemoLabPage } from "./ui/pages/demo/DemoLabPage.jsx";
 import { NotReadyPage } from "./ui/pages/NotReadyPage.jsx";
@@ -11,7 +12,10 @@ export const router = createBrowserRouter([
     path: "/",
     element: <AppLayout />,
     children: [
-      { index: true, element: <Navigate to="/patterns/basics/fade" replace /> },
+      { index: true, element: <Navigate to="/guide" replace /> },
+
+      // 가이드 (사전) — 데모 용어·전달 방식 설명
+      { path: "guide", element: <InteractionGuidePage /> },
 
       // MVP: Patterns
       { path: "patterns/basics/fade", element: <PatternsBasicsFadePage /> },
