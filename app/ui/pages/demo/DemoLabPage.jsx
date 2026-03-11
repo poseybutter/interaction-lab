@@ -1,10 +1,155 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import interact from "interactjs";
 
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { INTERACTION_LAB_MENU } from "../../../interactionLabMenu.js";
 
-const IMPLEMENTED_DEMO_IDS = new Set(["fade", "scale", "rotate"]);
+const IMPLEMENTED_DEMO_IDS = new Set(["fade", "scale", "rotate", "drawSvg"]);
+
+function generateKey() {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `lab-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getDefaultTarget(preset) {
+  if (preset === "fade") return ".is-fade";
+  if (preset === "scale") return ".is-scale";
+  if (preset === "rotate") return ".is-rotate";
+  if (preset === "drawSvg") return "[data-lab-target=\"drawSvg\"]";
+  return ".is-target";
+}
+
+const DEFAULT_SCROLL = {
+  direction: "both",
+  visibleRatio: 0.2,
+  entryMargin: "0px 0px -10% 0px",
+  playOnce: true
+};
+
+const DEFAULT_TRIGGER = {
+  type: "immediate",
+  scroll: { ...DEFAULT_SCROLL },
+  clickTarget: ""
+};
+
+/** 반응형: max-width 기준 breakpoint. 해당 이하 화면에서 vars 오버라이드 적용 */
+const DEFAULT_VIEWPORT = { breakpoints: [] };
+
+function normalizeViewportBreakpoints(breakpoints) {
+  if (!Array.isArray(breakpoints)) return [];
+  return breakpoints
+    .filter((b) => b && typeof b === "object" && Number(b.maxWidth) >= 0)
+    .map((b) => ({
+      maxWidth: Math.min(10000, Math.max(0, Number(b.maxWidth))),
+      vars: typeof b.vars === "object" && b.vars !== null ? { ...b.vars } : {}
+    }))
+    .sort((a, b) => a.maxWidth - b.maxWidth);
+}
+
+/** 현재 너비에 적용할 vars 반환 (breakpoints는 maxWidth 오름차순) */
+function resolveVarsForWidth(width, baseVars, breakpoints) {
+  if (!breakpoints || !breakpoints.length) return { ...baseVars };
+  const w = Number(width);
+  if (!Number.isFinite(w)) return { ...baseVars };
+  const matched = breakpoints.find((b) => w <= b.maxWidth);
+  if (!matched) return { ...baseVars };
+  return { ...baseVars, ...matched.vars };
+}
+
+/** Stagger: 여러 요소에 순차 지연 (GSAP stagger 스타일) */
+const STAGGER_FROM = [
+  { id: "start", label: "1번째 → 2번째 → 3번째 순서" },
+  { id: "center", label: "가운데 요소부터 양쪽으로" },
+  { id: "end", label: "마지막 → … → 첫 번째 순서" }
+];
+const STAGGER_MS_OPTIONS = [
+  { value: "0", label: "0ms" },
+  { value: "50", label: "50ms" },
+  { value: "100", label: "100ms" },
+  { value: "150", label: "150ms" },
+  { value: "200", label: "200ms" },
+  { value: "250", label: "250ms" },
+  { value: "300", label: "300ms" },
+  { value: "400", label: "400ms" },
+  { value: "500", label: "500ms" }
+];
+
+function normalizeScroll(s) {
+  if (!s || typeof s !== "object") return { ...DEFAULT_SCROLL };
+  const dir = s.direction ?? s.scrollDirection;
+  const direction = dir === "down" || dir === "up" || dir === "both" ? dir : "both";
+  const visibleRatio = typeof (s.visibleRatio ?? s.scrollVisibleRatio ?? s.threshold) === "number" ? (s.visibleRatio ?? s.scrollVisibleRatio ?? s.threshold) : 0.2;
+  const entryMargin = typeof (s.entryMargin ?? s.scrollEntryMargin ?? s.rootMargin) === "string" ? (s.entryMargin ?? s.scrollEntryMargin ?? s.rootMargin) : "0px 0px -10% 0px";
+  const playOnce = s.playOnce !== undefined ? !!s.playOnce : (s.once !== undefined ? !!s.once : true);
+  return { direction, visibleRatio, entryMargin, playOnce };
+}
+
+function normalizeTrigger(t) {
+  if (!t || typeof t !== "object") return { type: "immediate", scroll: { ...DEFAULT_SCROLL }, clickTarget: "" };
+  const type = t.type === "scroll" || t.type === "click" || t.type === "immediate" ? t.type : "immediate";
+  const scroll = normalizeScroll(t.scroll && typeof t.scroll === "object" ? t.scroll : t);
+  const clickTarget = type === "click" ? (typeof t.clickTarget === "string" ? t.clickTarget : (typeof t.clickSelector === "string" ? t.clickSelector : (typeof t.selector === "string" ? t.selector : ""))) : "";
+  return { type, scroll, clickTarget };
+}
+
+/** JSON/JS에 넣을 때: scroll은 type===scroll일 때만, clickTarget은 type===click이고 값 있을 때만 */
+function serializeTrigger(trigger) {
+  const t = trigger && typeof trigger === "object" ? trigger : { type: "immediate" };
+  const out = { type: t.type === "scroll" || t.type === "click" || t.type === "immediate" ? t.type : "immediate" };
+  if (out.type === "scroll" && t.scroll && typeof t.scroll === "object") out.scroll = t.scroll;
+  if (out.type === "click" && typeof t.clickTarget === "string" && t.clickTarget.trim()) out.clickTarget = t.clickTarget.trim();
+  return out;
+}
+
+function createDefaultInteraction(preset) {
+  const target = getDefaultTarget(preset);
+  const trigger = { type: "immediate", scroll: { ...DEFAULT_SCROLL }, clickTarget: "" };
+  const viewport = { ...DEFAULT_VIEWPORT };
+  const staggerVars = { stagger: "0", staggerFrom: "start" };
+  if (preset === "fade") {
+    return {
+      key: generateKey(),
+      preset: "fade",
+      target,
+      trigger,
+      viewport,
+      vars: { direction: "bottom", duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", distance: "16", opacity: "0", ...staggerVars }
+    };
+  }
+  if (preset === "scale") {
+    return {
+      key: generateKey(),
+      preset: "scale",
+      target,
+      trigger,
+      viewport,
+      vars: { duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fromScale: "0.9", opacity: "0", ...staggerVars }
+    };
+  }
+  if (preset === "rotate") {
+    return {
+      key: generateKey(),
+      preset: "rotate",
+      target,
+      trigger,
+      viewport,
+      vars: { duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fromDeg: "-24", opacity: "0", ...staggerVars }
+    };
+  }
+  if (preset === "drawSvg") {
+    return {
+      key: generateKey(),
+      preset: "drawSvg",
+      target,
+      trigger,
+      viewport,
+      vars: { duration: "1200", delay: "0", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", stagger: "150", staggerFrom: "start" }
+    };
+  }
+  return { key: generateKey(), preset: String(preset), target: ".is-target", trigger, viewport, vars: {} };
+}
 
 const EASE_TYPES = [
   { id: "in", label: "in" },
@@ -516,10 +661,12 @@ function buildGeneratedJs(demoId, config) {
 // - DOM 생성 전에 실행되면 querySelector가 대상을 못 찾아서 동작하지 않습니다.
 //
 // 시작 조건(트리거)
-// - config.trigger.type 으로 제어합니다.
-//   - "immediate": 즉시 재생
-//   - "scroll": 뷰포트 진입 시 재생(IntersectionObserver)
-//   - "click": 클릭 시 재생
+// - config.trigger.type: "immediate" | "scroll" | "click"
+// - type "scroll"일 때만 config.trigger.scroll: { direction, visibleRatio, entryMargin, playOnce }
+// - type "click"일 때만 config.trigger.clickTarget (있을 때만, 비우면 대상 자체 클릭)
+//
+// 반응형: config.viewport.breakpoints → max-width 구간별 vars 오버라이드 (화면 너비에 따라 자동 적용)
+// Stagger: config.stagger(ms), config.staggerFrom("start"|"center"|"end") → 여러 요소 순차 재생(GSAP 스타일)
 `;
 
   if (demoId === "fade") {
@@ -546,15 +693,38 @@ ${commonHowTo}
     return { x: 0, y: d }; // bottom
   };
 
-  const apply = (el) => {
-    const xy = resolveXY(config.direction || "bottom", config.distance || 0);
+  const getStaggerDelayIndex = (index, length, from) => {
+    if (from === "end") return length - 1 - index;
+    if (from === "center") return Math.abs(index - (length - 1) / 2);
+    return index;
+  };
 
-    el.style.setProperty("--lab-duration", (config.duration || 0) + "ms");
-    el.style.setProperty("--lab-delay", (config.delay || 0) + "ms");
-    el.style.setProperty("--lab-easing", config.easing || "ease");
+  const getResolvedConfig = () => {
+    const w = window.innerWidth || document.documentElement.clientWidth;
+    const breakpoints = (config.viewport && config.viewport.breakpoints) || [];
+    if (!breakpoints.length) return config;
+    const matched = breakpoints.find((b) => b && Number(b.maxWidth) >= 0 && w <= Number(b.maxWidth));
+    if (!matched || !matched.vars || typeof matched.vars !== "object") return config;
+    return { ...config, ...matched.vars };
+  };
+
+  const getTargets = () => {
+    const list = [...document.querySelectorAll(".is-fade")];
+    if (list.length === 0) return [];
+    return list;
+  };
+
+  const apply = (cfg, el, index, length) => {
+    const xy = resolveXY(cfg.direction || "bottom", cfg.distance || 0);
+    const staggerIdx = cfg.stagger > 0 ? getStaggerDelayIndex(index, length, cfg.staggerFrom || "start") : 0;
+    const delayMs = (cfg.delay || 0) + staggerIdx * (cfg.stagger || 0);
+
+    el.style.setProperty("--lab-duration", (cfg.duration || 0) + "ms");
+    el.style.setProperty("--lab-delay", delayMs + "ms");
+    el.style.setProperty("--lab-easing", cfg.easing || "ease");
     el.style.setProperty("--lab-x", (xy.x || 0) + "px");
     el.style.setProperty("--lab-y", (xy.y || 0) + "px");
-    el.style.setProperty("--lab-opacity", String(config.opacity ?? 0));
+    el.style.setProperty("--lab-opacity", String(cfg.opacity ?? 0));
   };
 
   const reset = (el) => {
@@ -564,55 +734,59 @@ ${commonHowTo}
 
   const play = (el) => {
     reset(el);
-    // reflow로 animation 재시작 보장
     void el.offsetWidth;
     el.classList.add("is-fade-animating");
   };
 
   const init = () => {
-    const target = document.querySelector(".is-fade");
-    if (!target) {
+    const resolved = getResolvedConfig();
+    const targets = getTargets();
+    if (targets.length === 0) {
       console.warn("[DemoFade] .is-fade 요소를 찾지 못했습니다.");
       return;
     }
 
-    // 진입 전 상태를 잡아두고(특히 scroll/click 트리거), 트리거 시점에 play()
-    apply(target);
-    reset(target);
+    const len = targets.length;
+    targets.forEach((el, i) => { apply(resolved, el, i, len); reset(el); });
 
-    const run = () => play(target);
+    const run = () => {
+      const r = getResolvedConfig();
+      const list = getTargets();
+      const n = list.length;
+      list.forEach((el, i) => { apply(r, el, i, n); reset(el); });
+      list.forEach((el) => play(el));
+    };
 
     if (trigger.type === "scroll") {
       if (!("IntersectionObserver" in window)) {
         run();
         return;
       }
-      const once = trigger.once !== false;
+      const scrollOpt = trigger.scroll || {};
+      const playOnce = scrollOpt.playOnce !== false;
       const obs = new IntersectionObserver(
         (entries) => {
           const ent = entries && entries[0];
           if (!ent || !ent.isIntersecting) return;
           run();
-          if (once) obs.disconnect();
+          if (playOnce) obs.disconnect();
         },
         {
           root: null,
-          rootMargin: typeof trigger.rootMargin === "string" ? trigger.rootMargin : "0px 0px -10% 0px",
-          threshold: typeof trigger.threshold === "number" ? trigger.threshold : 0.2
+          rootMargin: typeof scrollOpt.entryMargin === "string" ? scrollOpt.entryMargin : "0px 0px -10% 0px",
+          threshold: typeof scrollOpt.visibleRatio === "number" ? scrollOpt.visibleRatio : 0.2
         }
       );
-      obs.observe(target);
+      targets.forEach((el) => obs.observe(el));
       return;
     }
 
     if (trigger.type === "click") {
-      // 기본: 대상 요소 클릭 시 재생
-      // 원하는 경우: trigger.selector에 버튼 선택자를 넣고, 아래를 querySelector로 바꾸면 됩니다.
-      target.addEventListener("click", run);
+      const clickEl = trigger.clickTarget ? document.querySelector(trigger.clickTarget) : targets[0];
+      if (clickEl) clickEl.addEventListener("click", run);
       return;
     }
 
-    // immediate
     run();
   };
 
@@ -638,12 +812,22 @@ ${commonHowTo}
   const config = ${JSON.stringify(config, null, 2)};
   const trigger = config.trigger || { type: "immediate" };
 
+  const getResolvedConfig = () => {
+    const w = window.innerWidth || document.documentElement.clientWidth;
+    const breakpoints = (config.viewport && config.viewport.breakpoints) || [];
+    if (!breakpoints.length) return config;
+    const matched = breakpoints.find((b) => b && Number(b.maxWidth) >= 0 && w <= Number(b.maxWidth));
+    if (!matched || !matched.vars || typeof matched.vars !== "object") return config;
+    return { ...config, ...matched.vars };
+  };
+
   const apply = (el) => {
-    el.style.setProperty("--lab-duration", (config.duration || 0) + "ms");
-    el.style.setProperty("--lab-delay", (config.delay || 0) + "ms");
-    el.style.setProperty("--lab-easing", config.easing || "ease");
-    el.style.setProperty("--lab-from-scale", String(config.fromScale ?? 0.9));
-    el.style.setProperty("--lab-opacity", String(config.opacity ?? 0));
+    const cfg = getResolvedConfig();
+    el.style.setProperty("--lab-duration", (cfg.duration || 0) + "ms");
+    el.style.setProperty("--lab-delay", (cfg.delay || 0) + "ms");
+    el.style.setProperty("--lab-easing", cfg.easing || "ease");
+    el.style.setProperty("--lab-from-scale", String(cfg.fromScale ?? 0.9));
+    el.style.setProperty("--lab-opacity", String(cfg.opacity ?? 0));
   };
 
   const reset = (el) => {
@@ -668,25 +852,29 @@ ${commonHowTo}
     apply(target);
     reset(target);
 
-    const run = () => play(target);
+    const run = () => {
+      apply(target);
+      play(target);
+    };
 
     if (trigger.type === "scroll") {
       if (!("IntersectionObserver" in window)) {
         run();
         return;
       }
-      const once = trigger.once !== false;
+      const scrollOpt = trigger.scroll || {};
+      const playOnce = scrollOpt.playOnce !== false;
       const obs = new IntersectionObserver(
         (entries) => {
           const ent = entries && entries[0];
           if (!ent || !ent.isIntersecting) return;
           run();
-          if (once) obs.disconnect();
+          if (playOnce) obs.disconnect();
         },
         {
           root: null,
-          rootMargin: typeof trigger.rootMargin === "string" ? trigger.rootMargin : "0px 0px -10% 0px",
-          threshold: typeof trigger.threshold === "number" ? trigger.threshold : 0.2
+          rootMargin: typeof scrollOpt.entryMargin === "string" ? scrollOpt.entryMargin : "0px 0px -10% 0px",
+          threshold: typeof scrollOpt.visibleRatio === "number" ? scrollOpt.visibleRatio : 0.2
         }
       );
       obs.observe(target);
@@ -694,7 +882,8 @@ ${commonHowTo}
     }
 
     if (trigger.type === "click") {
-      target.addEventListener("click", run);
+      const clickEl = trigger.clickTarget ? document.querySelector(trigger.clickTarget) : target;
+      if (clickEl) clickEl.addEventListener("click", run);
       return;
     }
 
@@ -723,12 +912,22 @@ ${commonHowTo}
   const config = ${JSON.stringify(config, null, 2)};
   const trigger = config.trigger || { type: "immediate" };
 
+  const getResolvedConfig = () => {
+    const w = window.innerWidth || document.documentElement.clientWidth;
+    const breakpoints = (config.viewport && config.viewport.breakpoints) || [];
+    if (!breakpoints.length) return config;
+    const matched = breakpoints.find((b) => b && Number(b.maxWidth) >= 0 && w <= Number(b.maxWidth));
+    if (!matched || !matched.vars || typeof matched.vars !== "object") return config;
+    return { ...config, ...matched.vars };
+  };
+
   const apply = (el) => {
-    el.style.setProperty("--lab-duration", (config.duration || 0) + "ms");
-    el.style.setProperty("--lab-delay", (config.delay || 0) + "ms");
-    el.style.setProperty("--lab-easing", config.easing || "ease");
-    el.style.setProperty("--lab-from-rotate", (config.fromDeg || 0) + "deg");
-    el.style.setProperty("--lab-opacity", String(config.opacity ?? 0));
+    const cfg = getResolvedConfig();
+    el.style.setProperty("--lab-duration", (cfg.duration || 0) + "ms");
+    el.style.setProperty("--lab-delay", (cfg.delay || 0) + "ms");
+    el.style.setProperty("--lab-easing", cfg.easing || "ease");
+    el.style.setProperty("--lab-from-rotate", (cfg.fromDeg || 0) + "deg");
+    el.style.setProperty("--lab-opacity", String(cfg.opacity ?? 0));
   };
 
   const reset = (el) => {
@@ -753,25 +952,29 @@ ${commonHowTo}
     apply(target);
     reset(target);
 
-    const run = () => play(target);
+    const run = () => {
+      apply(target);
+      play(target);
+    };
 
     if (trigger.type === "scroll") {
       if (!("IntersectionObserver" in window)) {
         run();
         return;
       }
-      const once = trigger.once !== false;
+      const scrollOpt = trigger.scroll || {};
+      const playOnce = scrollOpt.playOnce !== false;
       const obs = new IntersectionObserver(
         (entries) => {
           const ent = entries && entries[0];
           if (!ent || !ent.isIntersecting) return;
           run();
-          if (once) obs.disconnect();
+          if (playOnce) obs.disconnect();
         },
         {
           root: null,
-          rootMargin: typeof trigger.rootMargin === "string" ? trigger.rootMargin : "0px 0px -10% 0px",
-          threshold: typeof trigger.threshold === "number" ? trigger.threshold : 0.2
+          rootMargin: typeof scrollOpt.entryMargin === "string" ? scrollOpt.entryMargin : "0px 0px -10% 0px",
+          threshold: typeof scrollOpt.visibleRatio === "number" ? scrollOpt.visibleRatio : 0.2
         }
       );
       obs.observe(target);
@@ -779,7 +982,8 @@ ${commonHowTo}
     }
 
     if (trigger.type === "click") {
-      target.addEventListener("click", run);
+      const clickEl = trigger.clickTarget ? document.querySelector(trigger.clickTarget) : target;
+      if (clickEl) clickEl.addEventListener("click", run);
       return;
     }
 
@@ -809,8 +1013,7 @@ function getDemoMenu() {
 function buildInteractionEntryFromConfig(demoId, config) {
   const { trigger, ...vars } = config || {};
   const preset = demoId;
-  const target =
-    demoId === "fade" ? ".is-fade" : demoId === "scale" ? ".is-scale" : demoId === "rotate" ? ".is-rotate" : ".is-target";
+  const target = getDefaultTarget(preset);
 
   return {
     id: `lab-${demoId}`,
@@ -819,6 +1022,48 @@ function buildInteractionEntryFromConfig(demoId, config) {
     trigger: trigger || { type: "immediate" },
     vars
   };
+}
+
+function interactionToEntry(interaction, index) {
+  const { key, ...rest } = interaction;
+  return { ...rest, id: rest.id || `lab-${rest.preset}-${index}` };
+}
+
+function normalizeViewport(v) {
+  if (!v || typeof v !== "object") return { breakpoints: [] };
+  return {
+    breakpoints: normalizeViewportBreakpoints(v.breakpoints)
+  };
+}
+
+function buildConfigFromInteraction(interaction) {
+  if (!interaction) return {};
+  const { preset, trigger, viewport, vars } = interaction;
+  const v = vars || {};
+  const staggerMs = Math.max(0, toClampedNumber(v.stagger, 0, 0, 5000));
+  const base = {
+    trigger: serializeTrigger(trigger),
+    viewport: normalizeViewport(viewport),
+    duration: toClampedNumber(v.duration, 600, 0, 8000),
+    delay: toClampedNumber(v.delay, 0, 0, 8000),
+    playCount: normalizePlayCount(v.playCount, 1),
+    easing: (v.easing && String(v.easing).trim()) || "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    stagger: staggerMs,
+    staggerFrom: STAGGER_FROM.some((x) => x.id === v.staggerFrom) ? v.staggerFrom : "start"
+  };
+  if (preset === "fade") {
+    return { ...base, direction: v.direction || "bottom", distance: toClampedNumber(v.distance, 16, 0, 400), opacity: toClampedNumber(v.opacity, 0, 0, 1) };
+  }
+  if (preset === "scale") {
+    return { ...base, fromScale: toClampedNumber(v.fromScale, 0.9, 0.05, 3), opacity: toClampedNumber(v.opacity, 0, 0, 1) };
+  }
+  if (preset === "rotate") {
+    return { ...base, fromDeg: toClampedNumber(v.fromDeg, -24, -720, 720), opacity: toClampedNumber(v.opacity, 0, 0, 1) };
+  }
+  if (preset === "drawSvg") {
+    return base;
+  }
+  return base;
 }
 
 function buildInteractionJsFromInteractions(interactions) {
@@ -866,22 +1111,30 @@ export function DemoLabPage() {
     }
     return list;
   }, [demoMenu]);
+  const presetLabelMap = useMemo(() => Object.fromEntries(allItems.map((i) => [i.id, i.title])), [allItems]);
+  const getPresetLabel = (preset) => presetLabelMap[preset] || preset;
 
   const initialDemoId = searchParams.get("id") || "fade";
-  const [demoId, setDemoId] = useState(initialDemoId);
+  const [interactions, setInteractions] = useState(() => [createDefaultInteraction(initialDemoId)]);
+  const [selectedKey, setSelectedKey] = useState(() => interactions[0]?.key ?? null);
 
-  useEffect(() => {
-    // URL ↔ state 동기화
-    const urlId = searchParams.get("id") || "fade";
-    if (urlId !== demoId) setDemoId(urlId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
-  useEffect(() => {
-    setSearchParams({ id: demoId }, { replace: true });
-  }, [demoId, setSearchParams]);
-
+  const selectedIndex = interactions.findIndex((i) => i.key === selectedKey);
+  const selectedInteraction = selectedIndex >= 0 ? interactions[selectedIndex] : interactions[0] ?? null;
+  const demoId = selectedInteraction?.preset ?? initialDemoId;
   const isImplemented = IMPLEMENTED_DEMO_IDS.has(demoId);
+
+  useEffect(() => {
+    if (interactions.length === 0) return;
+    const firstKey = interactions[0].key;
+    if (!interactions.some((i) => i.key === selectedKey)) {
+      setSelectedKey(firstKey);
+    }
+  }, [interactions, selectedKey]);
+
+  useEffect(() => {
+    const id = selectedInteraction?.preset || "fade";
+    setSearchParams({ id }, { replace: true });
+  }, [selectedInteraction?.preset, setSearchParams]);
 
   const iframeRef = useRef(null);
   const readyRef = useRef(false);
@@ -891,86 +1144,148 @@ export function DemoLabPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [exportTab, setExportTab] = useState("json"); // json | js
   const [exportAcc, setExportAcc] = useState({ jsonEmbed: false, howto: false, legacy: false });
+  const [templatePreset, setTemplatePreset] = useState("fade"); // 데모 선택 셀렉트용
+  const [draggingKey, setDraggingKey] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
+  const timelineListRef = useRef(null);
+  const interactionsRef = useRef(interactions);
+  const reorderRef = useRef(null);
+  const setDraggingKeyRef = useRef(setDraggingKey);
+  const setDragOverIndexRef = useRef(setDragOverIndex);
 
-  const [triggerOptions, setTriggerOptions] = useState({
-    type: "immediate", // immediate | scroll | click
-    once: true,
-    scrollDirection: "both", // both | down | up
-    threshold: 0.2,
-    rootMargin: "0px 0px -10% 0px"
-  });
+  const reorderTimeline = (fromIndex, toIndex) => {
+    if (fromIndex === toIndex) return;
+    setInteractions((prev) => {
+      const next = [...prev];
+      const [removed] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, removed);
+      return next;
+    });
+  };
+  reorderRef.current = reorderTimeline;
+  interactionsRef.current = interactions;
+  setDraggingKeyRef.current = setDraggingKey;
+  setDragOverIndexRef.current = setDragOverIndex;
 
-  const [fadeOptions, setFadeOptions] = useState({
-    direction: "bottom",
-    duration: "600",
-    delay: "0",
-    playCount: "1",
-    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-    distance: "16",
-    opacity: "0"
-  });
+  useEffect(() => {
+    const list = timelineListRef.current;
+    if (!list) return;
+    const items = list.querySelectorAll(".lab-timeline-item");
+    if (!items.length) return;
 
-  const [scaleOptions, setScaleOptions] = useState({
-    duration: "600",
-    delay: "0",
-    playCount: "1",
-    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-    fromScale: "0.9",
-    opacity: "0"
-  });
+    const cleanupFns = [];
+    items.forEach((el) => {
+      interact(el)
+        .draggable({
+          inertia: false,
+          autoScroll: true,
+          listeners: {
+            start(e) {
+              const key = e.target.dataset.key;
+              if (key) setDraggingKeyRef.current(key);
+            },
+            move(e) {
+              const t = e.target;
+              const x = (parseFloat(t.dataset.x) || 0) + e.dx;
+              const y = (parseFloat(t.dataset.y) || 0) + e.dy;
+              t.dataset.x = x;
+              t.dataset.y = y;
+              t.style.transform = `translate(${x}px, ${y}px)`;
+            },
+            end(e) {
+              const t = e.target;
+              t.style.transform = "";
+              t.dataset.x = "0";
+              t.dataset.y = "0";
+              setDraggingKeyRef.current(null);
+              setDragOverIndexRef.current(null);
+            }
+          }
+        })
+        .dropzone({
+          accept: ".lab-timeline-item",
+          overlap: "pointer",
+          ondropactivate: () => {},
+          ondragenter(e) {
+            const idx = e.target.dataset.index;
+            if (idx !== undefined && idx !== "") setDragOverIndexRef.current(Number(idx));
+          },
+          ondragleave() {
+            setDragOverIndexRef.current(null);
+          },
+          ondrop(e) {
+            const fromKey = e.relatedTarget?.dataset?.key;
+            const toKey = e.target?.dataset?.key;
+            if (!fromKey || !toKey || fromKey === toKey) return;
+            const list = interactionsRef.current;
+            const fromIndex = list.findIndex((i) => i.key === fromKey);
+            const toIndex = list.findIndex((i) => i.key === toKey);
+            if (fromIndex !== -1 && toIndex !== -1) reorderRef.current(fromIndex, toIndex);
+            setDraggingKeyRef.current(null);
+            setDragOverIndexRef.current(null);
+          },
+          ondropdeactivate: () => {
+            setDragOverIndexRef.current(null);
+          }
+        });
+      cleanupFns.push(() => interact(el).unset());
+    });
+    return () => {
+      cleanupFns.forEach((fn) => fn());
+    };
+  }, [interactions.length, interactions.map((i) => i.key).join(",")]);
 
-  const [rotateOptions, setRotateOptions] = useState({
-    duration: "600",
-    delay: "0",
-    playCount: "1",
-    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-    fromDeg: "-24",
-    opacity: "0"
-  });
+  const updateSelectedInteraction = (update) => {
+    setInteractions((prev) =>
+      prev.map((i) => (i.key === selectedKey ? { ...i, ...update } : i))
+    );
+  };
 
-  const config = useMemo(() => {
-    if (demoId === "fade") {
-      return {
-        trigger: triggerOptions,
-        direction: fadeOptions.direction,
-        duration: toClampedNumber(fadeOptions.duration, 600, 0, 8000),
-        delay: toClampedNumber(fadeOptions.delay, 0, 0, 8000),
-        playCount: normalizePlayCount(fadeOptions.playCount, 1),
-        easing: fadeOptions.easing,
-        distance: toClampedNumber(fadeOptions.distance, 16, 0, 400),
-        opacity: toClampedNumber(fadeOptions.opacity, 0, 0, 1)
-      };
-    }
+  const triggerOptions = normalizeTrigger(selectedInteraction?.trigger);
+  const viewportOptions = normalizeViewport(selectedInteraction?.viewport);
+  const defaultVarsFade = { direction: "bottom", duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", distance: "16", opacity: "0", stagger: "0", staggerFrom: "start" };
+  const defaultVarsScale = { duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fromScale: "0.9", opacity: "0", stagger: "0", staggerFrom: "start" };
+  const defaultVarsRotate = { duration: "600", delay: "0", playCount: "1", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fromDeg: "-24", opacity: "0", stagger: "0", staggerFrom: "start" };
+  const defaultVarsDrawSvg = { duration: "1200", delay: "0", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", stagger: "150", staggerFrom: "start" };
+  const fadeOptions = selectedInteraction?.preset === "fade" ? (selectedInteraction.vars || {}) : defaultVarsFade;
+  const scaleOptions = selectedInteraction?.preset === "scale" ? (selectedInteraction.vars || {}) : defaultVarsScale;
+  const rotateOptions = selectedInteraction?.preset === "rotate" ? (selectedInteraction.vars || {}) : defaultVarsRotate;
+  const drawSvgOptions = selectedInteraction?.preset === "drawSvg" ? (selectedInteraction.vars || {}) : defaultVarsDrawSvg;
 
-    if (demoId === "scale") {
-      return {
-        trigger: triggerOptions,
-        duration: toClampedNumber(scaleOptions.duration, 600, 0, 8000),
-        delay: toClampedNumber(scaleOptions.delay, 0, 0, 8000),
-        playCount: normalizePlayCount(scaleOptions.playCount, 1),
-        easing: scaleOptions.easing,
-        fromScale: toClampedNumber(scaleOptions.fromScale, 0.9, 0.05, 3),
-        opacity: toClampedNumber(scaleOptions.opacity, 0, 0, 1)
-      };
-    }
+  const setTriggerOptions = (patch) => {
+    const next = typeof patch === "function" ? patch(triggerOptions) : { ...triggerOptions, ...patch };
+    updateSelectedInteraction({ trigger: next });
+  };
+  const setFadeOptions = (patch) => {
+    if (selectedInteraction?.preset !== "fade") return;
+    const next = typeof patch === "function" ? patch(fadeOptions) : { ...fadeOptions, ...patch };
+    updateSelectedInteraction({ vars: next });
+  };
+  const setScaleOptions = (patch) => {
+    if (selectedInteraction?.preset !== "scale") return;
+    const next = typeof patch === "function" ? patch(scaleOptions) : { ...scaleOptions, ...patch };
+    updateSelectedInteraction({ vars: next });
+  };
+  const setRotateOptions = (patch) => {
+    if (selectedInteraction?.preset !== "rotate") return;
+    const next = typeof patch === "function" ? patch(rotateOptions) : { ...rotateOptions, ...patch };
+    updateSelectedInteraction({ vars: next });
+  };
+  const setDrawSvgOptions = (patch) => {
+    if (selectedInteraction?.preset !== "drawSvg") return;
+    const next = typeof patch === "function" ? patch(drawSvgOptions) : { ...drawSvgOptions, ...patch };
+    updateSelectedInteraction({ vars: next });
+  };
 
-    if (demoId === "rotate") {
-      return {
-        trigger: triggerOptions,
-        duration: toClampedNumber(rotateOptions.duration, 600, 0, 8000),
-        delay: toClampedNumber(rotateOptions.delay, 0, 0, 8000),
-        playCount: normalizePlayCount(rotateOptions.playCount, 1),
-        easing: rotateOptions.easing,
-        fromDeg: toClampedNumber(rotateOptions.fromDeg, -24, -720, 720),
-        opacity: toClampedNumber(rotateOptions.opacity, 0, 0, 1)
-      };
-    }
+  const varsOptions = demoId === "fade" ? fadeOptions : demoId === "scale" ? scaleOptions : demoId === "rotate" ? rotateOptions : drawSvgOptions;
+  const setVars = demoId === "fade" ? setFadeOptions : demoId === "scale" ? setScaleOptions : demoId === "rotate" ? setRotateOptions : setDrawSvgOptions;
 
-    return {};
-  }, [demoId, triggerOptions, fadeOptions, scaleOptions, rotateOptions]);
+  const config = useMemo(() => buildConfigFromInteraction(selectedInteraction), [selectedInteraction]);
 
   // 렌더 시점에 최신 config를 ref로 보관(iframe onLoad 등 “effect 이전” 타이밍에서도 최신값 접근)
   latestConfigRef.current = config;
+
+  const exportEntries = useMemo(() => interactions.map((item, idx) => interactionToEntry(item, idx)), [interactions]);
 
   const exportJson = useMemo(
     () => ({
@@ -978,24 +1293,19 @@ export function DemoLabPage() {
       type: "demo",
       engine: "vanilla",
       config,
+      interactions: exportEntries,
       exportedAt: new Date().toISOString()
     }),
-    [demoId, config]
+    [demoId, config, exportEntries]
   );
 
   const generatedJs = useMemo(() => buildGeneratedJs(demoId, config), [demoId, config]);
 
-  const interactionEntry = useMemo(() => {
-    return buildInteractionEntryFromConfig(demoId, config);
-  }, [demoId, config]);
+  const interactionEntry = useMemo(() => buildInteractionEntryFromConfig(demoId, config), [demoId, config]);
 
-  const exportInteractionJs = useMemo(() => {
-    return buildInteractionJsFromInteractions([interactionEntry]);
-  }, [interactionEntry]);
+  const exportInteractionJs = useMemo(() => buildInteractionJsFromInteractions(exportEntries), [exportEntries]);
 
-  const exportInteractionJsonEmbedHtml = useMemo(() => {
-    return buildInteractionJsonEmbedHtml([interactionEntry]);
-  }, [interactionEntry]);
+  const exportInteractionJsonEmbedHtml = useMemo(() => buildInteractionJsonEmbedHtml(exportEntries), [exportEntries]);
 
   const exportScriptTags = useMemo(() => {
     return `<!-- 예시: common.js / main.js 같은 흐름에 추가 -->\n<script src=\"/assets/js/common.js\" defer></script>\n<script src=\"/assets/js/interaction-lab.runtime.js\" defer></script>\n<script src=\"/assets/js/interaction.js\" defer></script>\n`;
@@ -1062,7 +1372,12 @@ export function DemoLabPage() {
   const setFade = (patch) => setFadeOptions((p) => ({ ...p, ...patch }));
   const setScale = (patch) => setScaleOptions((p) => ({ ...p, ...patch }));
   const setRotate = (patch) => setRotateOptions((p) => ({ ...p, ...patch }));
+  const setDrawSvg = (patch) => setDrawSvgOptions((p) => ({ ...p, ...patch }));
   const setTrigger = (patch) => setTriggerOptions((p) => ({ ...p, ...patch }));
+  const setViewportOptions = (patch) => {
+    const next = typeof patch === "function" ? patch(viewportOptions) : { ...viewportOptions, ...patch };
+    updateSelectedInteraction({ viewport: next });
+  };
 
   return (
     <div className="app-page">
@@ -1112,29 +1427,120 @@ export function DemoLabPage() {
 
         <section aria-label="컨트롤" className="lab-mt-6">
           <h2 className="sec-tit">Controls</h2>
-          <form className="fieldset" onSubmit={(e) => e.preventDefault()}>
-              <div className="form-group">
+
+          {/* 데모 선택: 기존 효과(Fade/Scale/Rotate)를 타임라인에 추가 */}
+          <div className="lab-demo-select-wrap lab-mt-3">
+            <div className="form-tit lab-form-tit">
+              <label htmlFor="demo-template-select">데모 선택</label>
+              <span className="lab-form-tit-sub">타임라인에 넣을 효과를 고른 뒤 추가하세요. Stagger는 Fade/Scale/Rotate에서 카드가 여러 개일 때, 아래 Stagger 설정으로 순서대로 재생됩니다.</span>
+            </div>
+            <div className="lab-demo-select-row">
+              <select
+                id="demo-template-select"
+                className="krds-input"
+                value={templatePreset}
+                onChange={(e) => setTemplatePreset(e.target.value)}
+                aria-label="데모 효과 선택"
+              >
+                {(demoMenu?.groups || []).map((group) => (
+                  <optgroup key={group.id} label={group.title}>
+                    {(group.items || []).map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="g-btn krds-btn primary"
+                onClick={() => {
+                  const next = createDefaultInteraction(templatePreset);
+                  setInteractions((prev) => [...prev, next]);
+                  setSelectedKey(next.key);
+                }}
+              >
+                타임라인에 추가
+              </button>
+            </div>
+          </div>
+
+          <div className="lab-timeline-wrap lab-mt-3">
+            <div className="form-tit lab-form-tit">
+              <span className="form-tit-label">타임라인</span>
+              <span className="lab-form-tit-sub">등록된 효과를 순서대로 편집·export 할 수 있습니다</span>
+            </div>
+            <ul ref={timelineListRef} className="lab-timeline" aria-label="타임라인 효과 목록 (드래그하여 순서 변경)">
+              {interactions.map((item, index) => {
+                const isSelected = item.key === selectedKey;
+                const isDragging = item.key === draggingKey;
+                const isDragOver = dragOverIndex === index;
+                const triggerLabel = item.trigger?.type === "scroll" ? "스크롤 진입" : item.trigger?.type === "click" ? "클릭" : "즉시";
+                const presetLabel = getPresetLabel(item.preset);
+                return (
+                  <li
+                    key={item.key}
+                    data-key={item.key}
+                    data-index={index}
+                    className={`lab-timeline-item${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${isDragOver ? " is-drag-over" : ""}`}
+                  >
+                    <span className="lab-timeline-item-grip" aria-hidden title="드래그하여 순서 변경">⋮⋮</span>
+                    <button
+                      type="button"
+                      className="lab-timeline-item-btn"
+                      onClick={() => setSelectedKey(item.key)}
+                      aria-pressed={isSelected}
+                      aria-label={`${presetLabel} 효과 선택 (대상: ${item.target}, ${triggerLabel})`}
+                    >
+                      <span className="lab-timeline-item-preset">{presetLabel}</span>
+                      <span className="lab-timeline-item-meta">{item.target} · {triggerLabel}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-timeline-item-remove"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setInteractions((prev) => prev.filter((i) => i.key !== item.key));
+                        if (selectedKey === item.key && interactions.length > 1) {
+                          const next = interactions.find((i) => i.key !== item.key);
+                          setSelectedKey(next?.key ?? null);
+                        }
+                      }}
+                      aria-label={`${presetLabel} 효과 삭제`}
+                      disabled={interactions.length <= 1}
+                    >
+                      삭제
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <form className="fieldset lab-mt-4" onSubmit={(e) => e.preventDefault()}>
+              <div className="form-group lab-span-2">
                 <div className="form-tit lab-form-tit">
-                  <label htmlFor="demo-select">데모 선택</label>
-                  <span className="lab-form-tit-sub">현재 실험할 항목</span>
+                  <label>현재 편집 중</label>
+                  <span className="lab-form-tit-sub">{selectedInteraction ? `${getPresetLabel(selectedInteraction.preset)} · ${selectedInteraction.target}` : "—"}</span>
+                </div>
+              </div>
+
+              <div className="form-group lab-span-2">
+                <div className="form-tit lab-form-tit">
+                  <label htmlFor="demo-target-selector">대상 선택자</label>
+                  <span className="lab-form-tit-sub">클래스는 .이름, ID는 #이름</span>
                 </div>
                 <div className="form-conts">
-                  <select
-                    id="demo-select"
+                  <input
+                    id="demo-target-selector"
                     className="krds-input"
-                    value={demoId}
-                    onChange={(e) => setDemoId(e.target.value)}
-                  >
-                    {demoMenu?.groups?.map((g) => (
-                      <optgroup key={g.id} label={g.title}>
-                        {(g.items || []).map((it) => (
-                          <option key={it.id} value={it.id}>
-                            {it.title}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                    type="text"
+                    value={selectedInteraction?.target ?? ""}
+                    onChange={(e) => updateSelectedInteraction({ target: e.target.value.trim() || getDefaultTarget(selectedInteraction?.preset) })}
+                    placeholder=".is-fade 또는 #my-box"
+                    aria-label="애니메이션 대상 CSS 선택자 (클래스 . 또는 ID #)"
+                  />
                 </div>
               </div>
 
@@ -1148,7 +1554,7 @@ export function DemoLabPage() {
                     id="trigger-type"
                     className="krds-input"
                     value={triggerOptions.type}
-                    onChange={(e) => setTrigger({ type: e.target.value })}
+                    onChange={(e) => setTrigger((prev) => ({ ...prev, type: e.target.value }))}
                     aria-label="애니메이션 시작 조건 선택"
                   >
                     <option value="immediate">페이지 로드 후</option>
@@ -1160,13 +1566,13 @@ export function DemoLabPage() {
                   <div className="lab-ease-sub lab-mt-3">
                     <div className="lab-trigger-row">
                       <div className="lab-trigger-field">
-                        <label className="sr-only" htmlFor="trigger-threshold">진입 감도</label>
+                        <label className="sr-only" htmlFor="trigger-scroll-visible-ratio">보이는 비율</label>
                         <select
-                          id="trigger-threshold"
+                          id="trigger-scroll-visible-ratio"
                           className="krds-input"
-                          value={String(triggerOptions.threshold)}
-                          onChange={(e) => setTrigger({ threshold: Number(e.target.value) })}
-                          aria-label="진입 감도(얼마나 보이면 시작?) 선택"
+                          value={String((triggerOptions.scroll || DEFAULT_SCROLL).visibleRatio)}
+                          onChange={(e) => setTrigger({ scroll: { ...(triggerOptions.scroll || DEFAULT_SCROLL), visibleRatio: Number(e.target.value) } })}
+                          aria-label="요소가 몇 % 보일 때 재생할지 선택"
                         >
                           <option value="0">보이기 시작하면</option>
                           <option value="0.1">10% 보이면</option>
@@ -1178,24 +1584,24 @@ export function DemoLabPage() {
                         </select>
                       </div>
                       <div className="lab-trigger-field is-grow">
-                        <label className="sr-only" htmlFor="trigger-root-margin">rootMargin</label>
+                        <label className="sr-only" htmlFor="trigger-scroll-entry-margin">진입 여백</label>
                         <input
-                          id="trigger-root-margin"
+                          id="trigger-scroll-entry-margin"
                           className="krds-input"
                           type="text"
-                          value={triggerOptions.rootMargin}
-                          onChange={(e) => setTrigger({ rootMargin: e.target.value })}
-                          aria-label="IntersectionObserver rootMargin 입력"
-                          placeholder='예: 0px 0px -10% 0px'
+                          value={(triggerOptions.scroll || DEFAULT_SCROLL).entryMargin}
+                          onChange={(e) => setTrigger({ scroll: { ...(triggerOptions.scroll || DEFAULT_SCROLL), entryMargin: e.target.value } })}
+                          aria-label="스크롤 진입 여백 (상 우 하 좌)"
+                          placeholder="0px 0px -10% 0px (하단 10% 들어오면 재생)"
                         />
                       </div>
                       <div className="lab-trigger-field">
-                        <label className="sr-only" htmlFor="trigger-scroll-direction">scrollDirection</label>
+                        <label className="sr-only" htmlFor="trigger-scroll-direction">스크롤 방향</label>
                         <select
                           id="trigger-scroll-direction"
                           className="krds-input"
-                          value={triggerOptions.scrollDirection}
-                          onChange={(e) => setTrigger({ scrollDirection: e.target.value })}
+                          value={(triggerOptions.scroll || DEFAULT_SCROLL).direction}
+                          onChange={(e) => setTrigger({ scroll: { ...(triggerOptions.scroll || DEFAULT_SCROLL), direction: e.target.value } })}
                           aria-label="스크롤 방향 조건 선택"
                         >
                           <option value="both">방향 무관</option>
@@ -1204,13 +1610,13 @@ export function DemoLabPage() {
                         </select>
                       </div>
                       <div className="lab-trigger-field">
-                        <label className="sr-only" htmlFor="trigger-once">once</label>
+                        <label className="sr-only" htmlFor="trigger-play-once">재생 횟수</label>
                         <select
-                          id="trigger-once"
+                          id="trigger-play-once"
                           className="krds-input"
-                          value={triggerOptions.once ? "true" : "false"}
-                          onChange={(e) => setTrigger({ once: e.target.value === "true" })}
-                          aria-label="한 번만 재생 여부 선택"
+                          value={(triggerOptions.scroll || DEFAULT_SCROLL).playOnce ? "true" : "false"}
+                          onChange={(e) => setTrigger({ scroll: { ...(triggerOptions.scroll || DEFAULT_SCROLL), playOnce: e.target.value === "true" } })}
+                          aria-label="스크롤 진입 시 한 번만 재생할지 선택"
                         >
                           <option value="true">한 번만</option>
                           <option value="false">진입마다</option>
@@ -1218,14 +1624,200 @@ export function DemoLabPage() {
                       </div>
                     </div>
                     <p className="form-hint lab-mt-2">
-                      “진입 감도”는 대상 요소가 화면에 몇 % 들어왔을 때 시작할지입니다. (예: 20% 보이면 시작)
+                      <strong>보이는 비율</strong>: 요소가 화면에 몇 % 보일 때 재생할지 (예: 20% = 0.2). <strong>진입 여백</strong>: 상·우·하·좌 여백으로 “언제 보인다”고 볼지 조절 (예: 0px 0px -10% 0px = 하단 10% 들어오면 재생).
                     </p>
                   </div>
                 ) : triggerOptions.type === "click" ? (
-                  <p className="form-hint lab-mt-2">
-                    클릭 트리거는 기본적으로 대상 요소를 클릭했을 때 재생됩니다. (원하면 코드에서 버튼 selector로 바꿀 수 있어요)
-                  </p>
+                  <div className="lab-ease-sub lab-mt-3">
+                    <div className="form-conts">
+                      <label className="sr-only" htmlFor="trigger-click-target">클릭 대상</label>
+                      <input
+                        id="trigger-click-target"
+                        className="krds-input"
+                        type="text"
+                        value={triggerOptions.clickTarget ?? ""}
+                        onChange={(e) => setTrigger({ clickTarget: e.target.value.trim() })}
+                        placeholder="비우면 애니메이션 대상 자체를 클릭"
+                        aria-label="클릭 시 재생할 대상 선택자"
+                      />
+                    </div>
+                    <p className="form-hint lab-mt-2">비우면 애니메이션 걸린 요소 자체를 클릭할 때 재생됩니다.</p>
+                  </div>
                 ) : null}
+              </div>
+
+              <div className="form-group lab-span-2">
+                <div className="form-tit lab-form-tit">
+                  <label htmlFor="vars-stagger-ms">Stagger</label>
+                  <span className="lab-form-tit-sub">여러 요소 순차 재생</span>
+                </div>
+                <div className="form-conts lab-trigger-row">
+                  <div className="lab-trigger-field">
+                    <label className="sr-only" htmlFor="vars-stagger-ms">stagger (ms)</label>
+                    <select
+                      id="vars-stagger-ms"
+                      className="krds-input"
+                      value={STAGGER_MS_OPTIONS.some((o) => o.value === String(varsOptions.stagger ?? "0")) ? String(varsOptions.stagger ?? "0") : "0"}
+                      onChange={(e) => setVars({ stagger: e.target.value })}
+                      aria-label="요소 간 지연 (ms)"
+                    >
+                      {STAGGER_MS_OPTIONS.map((x) => (
+                        <option key={x.value} value={x.value}>{x.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="lab-trigger-field">
+                    <label className="sr-only" htmlFor="vars-stagger-from">staggerFrom</label>
+                    <select
+                      id="vars-stagger-from"
+                      className="krds-input"
+                      value={varsOptions.staggerFrom ?? "start"}
+                      onChange={(e) => setVars({ staggerFrom: e.target.value })}
+                      aria-label="순차 재생 방향"
+                    >
+                      {STAGGER_FROM.map((x) => (
+                        <option key={x.id} value={x.id}>{x.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="form-hint lab-mt-2">
+                  대상이 여러 개일 때 순차 지연(ms). <strong>방향</strong>: 1→2→3 순서 / 가운데부터 양쪽 / 마지막→처음.
+                </p>
+              </div>
+
+              <div className="form-group lab-span-2">
+                <div className="form-tit lab-form-tit">
+                  <span className="form-tit-label">반응형 (max-width 기준)</span>
+                  <span className="lab-form-tit-sub">화면 너비 구간별로 다른 값 적용. 예: PC는 left→right, 768px 이하는 bottom→up</span>
+                </div>
+                <div className="form-conts">
+                  {(viewportOptions.breakpoints || []).map((bp, idx) => (
+                    <div key={idx} className="lab-trigger-row lab-mb-2" style={{ alignItems: "center" }}>
+                      <div className="lab-trigger-field">
+                        <label className="sr-only" htmlFor={`viewport-bp-max-${idx}`}>max-width (px)</label>
+                        <input
+                          id={`viewport-bp-max-${idx}`}
+                          className="krds-input"
+                          type="number"
+                          min={0}
+                          max={10000}
+                          value={bp.maxWidth ?? ""}
+                          onChange={(e) => {
+                            const v = Number(e.target.value);
+                            setViewportOptions({
+                              breakpoints: (viewportOptions.breakpoints || []).map((b, i) =>
+                                i === idx ? { ...b, maxWidth: Number.isFinite(v) && v >= 0 ? v : 768 } : b
+                              )
+                            });
+                          }}
+                          placeholder="768"
+                          aria-label="이 구간 max-width (px)"
+                        />
+                      </div>
+                      <span className="lab-trigger-field" style={{ whiteSpace: "nowrap" }}>px 이하 →</span>
+                      {demoId === "fade" && (
+                        <div className="lab-trigger-field">
+                          <label className="sr-only" htmlFor={`viewport-bp-dir-${idx}`}>direction</label>
+                          <select
+                            id={`viewport-bp-dir-${idx}`}
+                            className="krds-input"
+                            value={(bp.vars && bp.vars.direction) || "bottom"}
+                            onChange={(e) => {
+                              setViewportOptions({
+                                breakpoints: (viewportOptions.breakpoints || []).map((b, i) =>
+                                  i === idx ? { ...b, vars: { ...(b.vars || {}), direction: e.target.value } } : b
+                                )
+                              });
+                            }}
+                            aria-label="이 구간 direction"
+                          >
+                            <option value="bottom">Bottom → Up</option>
+                            <option value="top">Top → Down</option>
+                            <option value="left">Left → Right</option>
+                            <option value="right">Right → Left</option>
+                          </select>
+                        </div>
+                      )}
+                      {demoId === "scale" && (
+                        <div className="lab-trigger-field">
+                          <label className="sr-only" htmlFor={`viewport-bp-scale-${idx}`}>fromScale</label>
+                          <input
+                            id={`viewport-bp-scale-${idx}`}
+                            className="krds-input"
+                            type="number"
+                            step="0.05"
+                            min={0.05}
+                            max={3}
+                            value={(bp.vars && bp.vars.fromScale) ?? ""}
+                            onChange={(e) => {
+                              const v = clampNumberOrEmpty(e.target.value, 0.05, 3);
+                              setViewportOptions({
+                                breakpoints: (viewportOptions.breakpoints || []).map((b, i) =>
+                                  i === idx ? { ...b, vars: { ...(b.vars || {}), fromScale: v } } : b
+                                )
+                              });
+                            }}
+                            placeholder="0.9"
+                            aria-label="이 구간 fromScale"
+                          />
+                        </div>
+                      )}
+                      {demoId === "rotate" && (
+                        <div className="lab-trigger-field">
+                          <label className="sr-only" htmlFor={`viewport-bp-deg-${idx}`}>fromDeg</label>
+                          <input
+                            id={`viewport-bp-deg-${idx}`}
+                            className="krds-input"
+                            type="number"
+                            min={-720}
+                            max={720}
+                            value={(bp.vars && bp.vars.fromDeg) ?? ""}
+                            onChange={(e) => {
+                              const v = clampNumberOrEmpty(e.target.value, -720, 720);
+                              setViewportOptions({
+                                breakpoints: (viewportOptions.breakpoints || []).map((b, i) =>
+                                  i === idx ? { ...b, vars: { ...(b.vars || {}), fromDeg: v } } : b
+                                )
+                              });
+                            }}
+                            placeholder="-24"
+                            aria-label="이 구간 fromDeg"
+                          />
+                        </div>
+                      )}
+                      <div className="lab-trigger-field">
+                        <button
+                          type="button"
+                          className="krds-btn small"
+                          onClick={() => {
+                            setViewportOptions({
+                              breakpoints: (viewportOptions.breakpoints || []).filter((_, i) => i !== idx)
+                            });
+                          }}
+                          aria-label="이 구간 삭제"
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="krds-btn small"
+                    onClick={() => {
+                      setViewportOptions({
+                        breakpoints: [...(viewportOptions.breakpoints || []), { maxWidth: 768, vars: {} }]
+                      });
+                    }}
+                    aria-label="구간 추가"
+                  >
+                    + max-width 구간 추가
+                  </button>
+                </div>
+                <p className="form-hint lab-mt-2">
+                  <strong>기본(큰 화면)</strong>은 위 폼 설정 사용. 아래 구간은 화면 너비가 해당 px 이하일 때만 적용. 768 → 1024 순으로 두면 768px 이하, 769~1024px, 1025px 이상 구간으로 나뉩니다.
+                </p>
               </div>
 
               {demoId === "fade" ? (
@@ -1572,6 +2164,52 @@ export function DemoLabPage() {
                     </div>
                   </div>
                 </>
+              ) : demoId === "drawSvg" ? (
+                <>
+                  <div className="form-group">
+                    <div className="form-tit lab-form-tit">
+                      <label htmlFor="drawSvg-duration">duration (ms)</label>
+                      <span className="lab-form-tit-sub">스트로크 그리기 시간</span>
+                    </div>
+                    <div className="form-conts">
+                      <input
+                        id="drawSvg-duration"
+                        className="krds-input"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={8000}
+                        value={drawSvgOptions.duration}
+                        onChange={(e) => setDrawSvg({ duration: clampNumberOrEmpty(e.target.value, 0, 8000) })}
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <div className="form-tit lab-form-tit">
+                      <label htmlFor="drawSvg-delay">delay (ms)</label>
+                      <span className="lab-form-tit-sub">시작 지연</span>
+                    </div>
+                    <div className="form-conts">
+                      <input
+                        id="drawSvg-delay"
+                        className="krds-input"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={8000}
+                        value={drawSvgOptions.delay}
+                        onChange={(e) => setDrawSvg({ delay: clampNumberOrEmpty(e.target.value, 0, 8000) })}
+                      />
+                    </div>
+                  </div>
+                  <EasingField
+                    idPrefix="drawSvg"
+                    value={drawSvgOptions.easing}
+                    onChange={(next) => setDrawSvg({ easing: next })}
+                    className="lab-span-2"
+                  />
+                  <p className="form-hint lab-mt-2">SVG path의 stroke가 순차적으로 그려지는 애니메이션(SVG Artista 스타일). Stagger는 위 공통 설정 사용.</p>
+                </>
               ) : (
                 <p className="g-desc">이 데모는 아직 준비 중입니다.</p>
               )}
@@ -1619,7 +2257,7 @@ export function DemoLabPage() {
                 hidden={exportTab !== "json"}
               >
                 <h3 className="sr-only">Export JSON</h3>
-                <CodeBlock lang="json" code={JSON.stringify(interactionEntry, null, 2)} />
+                <CodeBlock lang="json" code={JSON.stringify(exportEntries, null, 2)} />
               </section>
 
               <section

@@ -14,7 +14,19 @@
   if (!isBrowser) return;
 
   const state = {
-    cleanups: []
+    cleanups: [],
+    appliedEntries: [] // { raw, preset, elements }[] for viewport resize
+  };
+
+  /** 현재 너비에 맞는 vars 반환 (max-width breakpoint 기준) */
+  const resolveVarsForWidth = (width, baseVars, breakpoints) => {
+    if (!baseVars || typeof baseVars !== "object") return baseVars || {};
+    if (!breakpoints || !breakpoints.length) return { ...baseVars };
+    const w = Number(width);
+    if (!Number.isFinite(w)) return { ...baseVars };
+    const matched = breakpoints.find((b) => b && Number(b.maxWidth) >= 0 && w <= Number(b.maxWidth));
+    if (!matched || !matched.vars || typeof matched.vars !== "object") return { ...baseVars };
+    return { ...baseVars, ...matched.vars };
   };
 
   const toArray = (x) => (Array.isArray(x) ? x : x ? [x] : []);
@@ -37,6 +49,49 @@
     if (typeof data === "object" && Array.isArray(data.interactions)) return data.interactions;
     if (typeof data === "object" && data.preset && data.target) return [data];
     return [];
+  };
+
+  // ---------------------------------------------------------------------------
+  // 연결 JS 내부 key-value 스키마 (커스텀 JS는 target, duration 등 사용 → 여기서 변환)
+  // 커스텀 키 → 연결(내부) 키 매핑
+  // ---------------------------------------------------------------------------
+  const CUSTOM_TO_CONNECTION_TOP = {
+    target: "sel",
+    trigger: "trg",
+    vars: "v"
+  };
+
+  const CUSTOM_TO_CONNECTION_VARS = {
+    duration: "dur",
+    delay: "dly",
+    easing: "eas",
+    playCount: "pc",
+    iterations: "pc",
+    fromScale: "fsc",
+    opacity: "op",
+    fromDeg: "fdg",
+    direction: "dir",
+    distance: "dist"
+  };
+
+  const customToConnection = (entry) => {
+    if (!entry || typeof entry !== "object") return entry;
+    const out = {};
+    for (const [customKey, connKey] of Object.entries(CUSTOM_TO_CONNECTION_TOP)) {
+      if (entry[customKey] !== undefined) out[connKey] = entry[customKey];
+    }
+    if (entry.preset !== undefined) out.preset = entry.preset;
+    if (entry.id !== undefined) out.id = entry.id;
+
+    const vars = entry.vars || entry.v;
+    if (vars && typeof vars === "object") {
+      const v = {};
+      for (const [customKey, connKey] of Object.entries(CUSTOM_TO_CONNECTION_VARS)) {
+        if (vars[customKey] !== undefined) v[connKey] = vars[customKey];
+      }
+      out.v = v;
+    }
+    return out;
   };
 
   const qsAll = (selector, root = document) => {
@@ -79,51 +134,49 @@
     return { x: 0, y: d }; // bottom
   };
 
+  // 연결 JS 내부: vars는 v 로, 키는 dur/dly/eas/fsc/op/fdg 등만 사용
   const PRESETS = {
     fade: {
       targetClass: "is-fade",
       readyClass: "is-fade-ready",
       animClass: "is-fade-animating",
-      apply: (el, vars) => {
-        const dir = vars?.direction || "bottom";
-        const dist = vars?.distance ?? 0;
+      apply: (el, v) => {
+        const dir = v?.dir || "bottom";
+        const dist = v?.dist ?? 0;
         const xy = resolveFadeXY(dir, dist);
         el.style.setProperty("--lab-x", `${xy.x || 0}px`);
         el.style.setProperty("--lab-y", `${xy.y || 0}px`);
-
-        // 나머지는 공통 이름으로 유지
-        el.style.setProperty("--lab-duration", `${Number(vars?.duration || 0)}ms`);
-        el.style.setProperty("--lab-delay", `${Number(vars?.delay || 0)}ms`);
-        // playCount 우선, 없으면 iterations(하위 호환)
-        el.style.setProperty("--lab-play-count", normalizePlayCount(vars?.playCount ?? vars?.iterations));
-        el.style.setProperty("--lab-easing", String(vars?.easing || "ease"));
-        el.style.setProperty("--lab-opacity", String(vars?.opacity ?? 0));
+        el.style.setProperty("--lab-duration", `${Number(v?.dur ?? 0)}ms`);
+        el.style.setProperty("--lab-delay", `${Number(v?.dly ?? 0)}ms`);
+        el.style.setProperty("--lab-play-count", normalizePlayCount(v?.pc));
+        el.style.setProperty("--lab-easing", String(v?.eas || "ease"));
+        el.style.setProperty("--lab-opacity", String(v?.op ?? 0));
       }
     },
     scale: {
       targetClass: "is-scale",
       readyClass: "is-scale-ready",
       animClass: "is-scale-animating",
-      apply: (el, vars) => {
-        el.style.setProperty("--lab-duration", `${Number(vars?.duration || 0)}ms`);
-        el.style.setProperty("--lab-delay", `${Number(vars?.delay || 0)}ms`);
-        el.style.setProperty("--lab-play-count", normalizePlayCount(vars?.playCount ?? vars?.iterations));
-        el.style.setProperty("--lab-easing", String(vars?.easing || "ease"));
-        el.style.setProperty("--lab-from-scale", String(vars?.fromScale ?? 0.9));
-        el.style.setProperty("--lab-opacity", String(vars?.opacity ?? 0));
+      apply: (el, v) => {
+        el.style.setProperty("--lab-duration", `${Number(v?.dur ?? 0)}ms`);
+        el.style.setProperty("--lab-delay", `${Number(v?.dly ?? 0)}ms`);
+        el.style.setProperty("--lab-play-count", normalizePlayCount(v?.pc));
+        el.style.setProperty("--lab-easing", String(v?.eas || "ease"));
+        el.style.setProperty("--lab-from-scale", String(v?.fsc ?? 0.9));
+        el.style.setProperty("--lab-opacity", String(v?.op ?? 0));
       }
     },
     rotate: {
       targetClass: "is-rotate",
       readyClass: "is-rotate-ready",
       animClass: "is-rotate-animating",
-      apply: (el, vars) => {
-        el.style.setProperty("--lab-duration", `${Number(vars?.duration || 0)}ms`);
-        el.style.setProperty("--lab-delay", `${Number(vars?.delay || 0)}ms`);
-        el.style.setProperty("--lab-play-count", normalizePlayCount(vars?.playCount ?? vars?.iterations));
-        el.style.setProperty("--lab-easing", String(vars?.easing || "ease"));
-        el.style.setProperty("--lab-from-rotate", `${Number(vars?.fromDeg || 0)}deg`);
-        el.style.setProperty("--lab-opacity", String(vars?.opacity ?? 0));
+      apply: (el, v) => {
+        el.style.setProperty("--lab-duration", `${Number(v?.dur ?? 0)}ms`);
+        el.style.setProperty("--lab-delay", `${Number(v?.dly ?? 0)}ms`);
+        el.style.setProperty("--lab-play-count", normalizePlayCount(v?.pc));
+        el.style.setProperty("--lab-easing", String(v?.eas || "ease"));
+        el.style.setProperty("--lab-from-rotate", `${Number(v?.fdg ?? 0)}deg`);
+        el.style.setProperty("--lab-opacity", String(v?.op ?? 0));
       }
     }
   };
@@ -141,19 +194,27 @@
     el.classList.add(preset.animClass);
   };
 
+  // 직렬화 형태(trigger.scroll, trigger.clickTarget) 또는 예전 flat 형태 모두 수용 → 내부용 flat 반환
   const normalizeTrigger = (trigger) => {
     const t = trigger && typeof trigger === "object" ? trigger : {};
+    const scroll = t.scroll && typeof t.scroll === "object" ? t.scroll : {};
     const type = t.type === "scroll" || t.type === "click" || t.type === "immediate" ? t.type : "immediate";
-    const scrollDirection =
-      t.scrollDirection === "down" || t.scrollDirection === "up" || t.scrollDirection === "both" ? t.scrollDirection : "both";
+    const scrollDirection = scroll.direction === "down" || scroll.direction === "up" || scroll.direction === "both"
+      ? scroll.direction
+      : (t.scrollDirection === "down" || t.scrollDirection === "up" || t.scrollDirection === "both" ? t.scrollDirection : "both");
+    const scrollVisibleRatio = typeof scroll.visibleRatio === "number" ? scroll.visibleRatio
+      : (typeof t.scrollVisibleRatio === "number" ? t.scrollVisibleRatio : (typeof t.threshold === "number" ? t.threshold : 0.2));
+    const scrollEntryMargin = typeof scroll.entryMargin === "string" ? scroll.entryMargin
+      : (typeof t.scrollEntryMargin === "string" ? t.scrollEntryMargin : (typeof t.rootMargin === "string" ? t.rootMargin : "0px 0px -10% 0px"));
+    const playOnce = scroll.playOnce !== undefined ? !!scroll.playOnce : (t.playOnce !== undefined ? !!t.playOnce : (t.once !== false));
+    const clickSelector = typeof t.clickTarget === "string" ? t.clickTarget : (typeof t.clickSelector === "string" ? t.clickSelector : (typeof t.selector === "string" ? t.selector : ""));
     return {
       type,
-      once: t.once !== false,
+      playOnce,
       scrollDirection,
-      threshold: typeof t.threshold === "number" ? t.threshold : 0.2,
-      rootMargin: typeof t.rootMargin === "string" ? t.rootMargin : "0px 0px -10% 0px",
-      // click: selector가 있으면 그 요소를 클릭했을 때 실행
-      selector: typeof t.selector === "string" ? t.selector : ""
+      scrollVisibleRatio,
+      scrollEntryMargin,
+      clickSelector
     };
   };
 
@@ -166,7 +227,7 @@
     }
 
     if (t.type === "click") {
-      const clickTarget = t.selector ? document.querySelector(t.selector) : el;
+      const clickTarget = t.clickSelector ? document.querySelector(t.clickSelector) : el;
       if (!clickTarget) {
         run();
         return () => {};
@@ -204,10 +265,10 @@
           if (t.scrollDirection !== "both" && dir !== t.scrollDirection) continue;
           inView = true;
           run();
-          if (t.once) obs.unobserve(ent.target);
+          if (t.playOnce) obs.unobserve(ent.target);
         }
       },
-      { root: null, rootMargin: t.rootMargin, threshold: t.threshold }
+      { root: null, rootMargin: t.scrollEntryMargin, threshold: t.scrollVisibleRatio }
     );
 
     obs.observe(el);
@@ -225,11 +286,31 @@
     };
   };
 
+  const applyViewportResize = () => {
+    const width = window.innerWidth || document.documentElement.clientWidth;
+    for (const { raw, preset, elements } of state.appliedEntries) {
+      const effectiveVars = resolveVarsForWidth(width, raw.vars || raw.v, raw.viewport?.breakpoints);
+      const entry = customToConnection({ ...raw, vars: effectiveVars });
+      const v = entry?.v || entry?.vars || {};
+      for (const el of elements) {
+        try {
+          preset.apply(el, v);
+        } catch (e) {
+          // noop
+        }
+      }
+    }
+  };
+
   const init = (entries = []) => {
     const list = toArray(entries);
     const localCleanups = [];
+    state.appliedEntries = [];
 
-    for (const entry of list) {
+    for (const raw of list) {
+      const width = window.innerWidth || document.documentElement.clientWidth;
+      const effectiveVars = resolveVarsForWidth(width, raw.vars || raw.v, raw.viewport?.breakpoints);
+      const entry = customToConnection({ ...raw, vars: effectiveVars });
       const presetId = String(entry?.preset || "").trim();
       const preset = PRESETS[presetId];
       if (!preset) {
@@ -237,17 +318,21 @@
         continue;
       }
 
-      const targetSel = String(entry?.target || "").trim() || `.${preset.targetClass}`;
+      const targetSel = String(entry?.sel || entry?.target || "").trim() || `.${preset.targetClass}`;
       const targets = qsAll(targetSel);
       if (!targets.length) {
         console.warn(`[InteractionLab] target을 찾지 못했습니다: ${targetSel}`);
         continue;
       }
 
+      state.appliedEntries.push({ raw, preset, elements: [...targets] });
+
+      const v = entry?.v || entry?.vars || {};
+      const trg = entry?.trg ?? entry?.trigger;
+
       for (const el of targets) {
-        // 초기 상태: 변수 적용 + ready 상태로 고정
         try {
-          preset.apply(el, entry?.vars || {});
+          preset.apply(el, v);
           reset(preset, el);
         } catch (e) {
           console.warn("[InteractionLab] 초기화 실패:", e);
@@ -256,10 +341,13 @@
         const cleanup = attachTrigger({
           preset,
           el,
-          trigger: entry?.trigger,
+          trigger: trg,
           run: () => {
             try {
-              preset.apply(el, entry?.vars || {});
+              const w = window.innerWidth || document.documentElement.clientWidth;
+              const ev = resolveVarsForWidth(w, raw.vars || raw.v, raw.viewport?.breakpoints);
+              const e = customToConnection({ ...raw, vars: ev });
+              preset.apply(el, e?.v || e?.vars || {});
               play(preset, el);
             } catch (e) {
               console.warn("[InteractionLab] 재생 실패:", e);
@@ -271,7 +359,12 @@
       }
     }
 
+    const resizeHandler = () => applyViewportResize();
+    window.addEventListener("resize", resizeHandler);
+    localCleanups.push(() => window.removeEventListener("resize", resizeHandler));
+
     const destroy = () => {
+      state.appliedEntries = [];
       for (const fn of localCleanups.splice(0)) {
         try {
           fn && fn();

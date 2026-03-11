@@ -62,7 +62,7 @@
   
   thead th {
     border-top: 0;
-    background: color-mix(in srgb, var(--color-surface) 70%, #f1f5f9);
+    background: var(--color-surface-2);
     color: var(--color-muted);
   }
 }
@@ -112,7 +112,7 @@
 }
 
 .is-success .krds-input {
-  border-color: color-mix(in srgb, var(--color-primary) 70%, #00a63e);
+  border-color: var(--color-primary);
 }
 
 .is-info .krds-input {
@@ -198,9 +198,9 @@ $select-sizes: (
   
   // 다크 모드
   html[data-theme="dark"] & {
-    background-color: var(--krds-dark-color-background-white, #1e2124);
-    border-color: var(--krds-dark-color-border-gray, rgba(255, 255, 255, 0.12));
-    color: var(--krds-dark-color-text-basic, #ffffff);
+    background-color: var(--krds-dark-color-background-white);
+    border-color: var(--krds-dark-color-border-gray);
+    color: var(--krds-dark-color-text-basic);
     background-image: url("/assets/icons/krds/resources/img/component/icon/ico_angle_inverse.svg");
     
     &:disabled {

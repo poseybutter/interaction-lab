@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Draw SVG demo preview</title>
+  <meta name="description" content="SVG Artista 스타일 스트로크 애니메이션 (순수 HTML/CSS/JS)" />
+  <link rel="stylesheet" href="/content/runtime/fonts.css" />
+  <link rel="stylesheet" href="../shared/demo-preview.css" />
+  <link rel="stylesheet" href="./preview.css" />
+</head>
+<body>
+  <main class="demo-page" aria-label="Draw SVG Demo 프리뷰">
+    <section class="demo-spacer" aria-label="스크롤 테스트 공간 (상단)">
+      <p class="demo-spacer-text">스크롤 트리거 테스트용 여백입니다.</p>
+    </section>
+    <section class="demo-stage" aria-label="데모 스테이지">
+      <div class="svg-draw-wrap" data-lab-target="drawSvg" aria-label="Draw SVG 대상">
+        <svg class="svg-draw" viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path class="svg-draw-path" d="M20 60 Q60 20 100 60 T180 60" fill="none" stroke="currentColor" stroke-width="2" />
+          <path class="svg-draw-path" d="M40 80 L80 40 L120 80 L160 40" fill="none" stroke="currentColor" stroke-width="2" />
+          <path class="svg-draw-path" d="M100 100 L100 20 M70 60 L130 60" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+        <p class="demo-desc">SVG Artista 스타일: stroke가 그려지는 애니메이션</p>
+        <button type="button" class="krds-btn small js-replay" aria-label="다시 재생">다시 재생</button>
+      </div>
+    </section>
+    <section class="demo-spacer" aria-label="스크롤 테스트 공간 (하단)">
+      <p class="demo-spacer-text">아래쪽 여백입니다.</p>
+    </section>
+  </main>
+
+  <script src="./preview.js"></script>
+</body>
+</html>

@@ -10,7 +10,7 @@
   top: var(--header-h, 6.4rem);
   left:0;
   border-right:1px solid var(--color-border);
-  background:linear-gradient(180deg, rgba(255,255,255,.92), rgba(241,245,249,.82));
+  background:linear-gradient(180deg, var(--color-surface), var(--color-surface-2));
   overflow:hidden;
   z-index:40;
   transition:
@@ -19,8 +19,8 @@
 }
 html[data-theme="dark"] .app-nav{
   /* 요청: 다크 모드 사이드바를 “검정 계열”로 */
-  background: linear-gradient(180deg, rgba(0,0,0,.86), rgba(0,0,0,.94));
-  background-color: #000; /* 렌더링 안정성 */
+  background: linear-gradient(180deg, var(--color-surface), var(--color-bg));
+  background-color: var(--color-bg);
 }
 
 .app-nav-inner{
@@ -46,26 +46,26 @@ html[data-theme="dark"] .app-nav{
 /* 얇고 은은한 스크롤바 */
 .app-nav-section{
   scrollbar-width: thin;
-  scrollbar-color: rgba(148,163,184,.65) transparent;
+  scrollbar-color: var(--krds-color-light-gray-30, #b1b8be) transparent;
 }
-html[data-theme="dark"] .app-nav-section{scrollbar-color: rgba(148,163,184,.35) transparent}
+html[data-theme="dark"] .app-nav-section{scrollbar-color: var(--krds-color-light-gray-60, #58616a) transparent}
 .app-nav-section::-webkit-scrollbar{width:10px}
 .app-nav-section::-webkit-scrollbar-track{background:transparent}
 .app-nav-section::-webkit-scrollbar-thumb{
-  background: rgba(148,163,184,.55);
+  background: var(--krds-color-light-gray-30, #b1b8be);
   border-radius: 999px;
   border: 3px solid transparent;
   background-clip: padding-box;
 }
-.app-nav-section::-webkit-scrollbar-thumb:hover{background: rgba(148,163,184,.75); background-clip: padding-box}
-html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb{background: rgba(148,163,184,.28); background-clip: padding-box}
-html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb:hover{background: rgba(148,163,184,.42); background-clip: padding-box}
+.app-nav-section::-webkit-scrollbar-thumb:hover{background: var(--krds-color-light-gray-40, #8a949e); background-clip: padding-box}
+html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb{background: var(--krds-color-light-gray-60, #58616a); background-clip: padding-box}
+html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb:hover{background: var(--krds-color-light-gray-50, #6d7882); background-clip: padding-box}
 
 /* 모바일 드로어 */
 .app-overlay{
   position:fixed;
   inset:0;
-  background:rgba(0,0,0,.35);
+  background: color-mix(in srgb, var(--color-text) 35%, transparent);
   z-index:35;
   display:none;
 }
@@ -77,7 +77,7 @@ html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb:hover{backgrou
     z-index:40;
     transform: translateX(-100%);
     width: min(32rem, 86vw);
-    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    box-shadow: var(--shadow-sm);
   }
   body.is-nav-open .app-nav{transform: translateX(0)}
   body.is-nav-open .app-overlay{display:block}
@@ -107,8 +107,8 @@ html[data-theme="dark"] .app-nav-section::-webkit-scrollbar-thumb:hover{backgrou
   cursor:pointer;
   border-radius:var(--radius-sm);
 }
-.nav-group-toggle:hover{background:rgba(0,0,0,.04)}
-html[data-theme="dark"] .nav-group-toggle:hover{background:rgba(255,255,255,.06)}
+.nav-group-toggle:hover{background: var(--color-surface-2)}
+html[data-theme="dark"] .nav-group-toggle:hover{background: color-mix(in srgb, var(--color-surface) 80%, transparent)}
 .nav-group-toggle:focus-visible{outline:2px solid var(--color-primary); outline-offset:2px}
 .nav-group-title{margin:0; font-size:1.6rem; font-weight:700; text-align: left;}
 .nav-group-chevron{transition: transform var(--motion-duration-fast) var(--motion-ease-standard)}
@@ -144,15 +144,15 @@ html[data-theme="dark"] .nav-group-toggle:hover{background:rgba(255,255,255,.06)
   cursor:pointer;
   border-radius:var(--radius-sm);
 }
-.nav-subgroup-toggle:hover{background:rgba(0,0,0,.04)}
-html[data-theme="dark"] .nav-subgroup-toggle:hover{background:rgba(255,255,255,.06)}
+.nav-subgroup-toggle:hover{background: var(--color-surface-2)}
+html[data-theme="dark"] .nav-subgroup-toggle:hover{background: color-mix(in srgb, var(--color-surface) 80%, transparent)}
 .nav-subgroup-toggle.is-current{
-  background: rgba(37,99,235,.08);
-  border-color: rgba(37,99,235,.20);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
 }
 html[data-theme="dark"] .nav-subgroup-toggle.is-current{
-  background: rgba(59,130,246,.14);
-  border-color: rgba(59,130,246,.28);
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 .nav-subgroup-toggle:focus-visible{outline:2px solid var(--color-primary); outline-offset:2px}
 .nav-subgroup-title{
@@ -173,27 +173,27 @@ html[data-theme="dark"] .nav-subgroup-toggle.is-current{
   transition: background var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard);
 }
 .nav-link:hover{
-  background:rgba(0,0,0,.04);
-  border-color:rgba(15,23,42,.12);
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
 }
-html[data-theme="dark"] .nav-link:hover{background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.08)}
+html[data-theme="dark"] .nav-link:hover{background: color-mix(in srgb, var(--color-surface) 80%, transparent); border-color: var(--color-border)}
 .nav-link.is-active,
 .nav-link[aria-current="page"]{
-  background: rgba(37,99,235,.08);
-  border-color: rgba(37,99,235,.20);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
 }
 html[data-theme="dark"] .nav-link.is-active,
 html[data-theme="dark"] .nav-link[aria-current="page"]{
   /* 검정 계열 네비 배경에 맞춘 “은은한 강조” */
-  background: rgba(255,255,255,.08);
-  border-color: rgba(255,255,255,.14);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 .nav-link.is-disabled{opacity:.55; cursor:not-allowed}
 .nav-link-badge{
   font-size:1.2rem;
   padding:.2rem .6rem;
   border-radius:999px;
-  border:1px solid rgba(255,255,255,.10);
+  border:1px solid var(--color-border);
   color:var(--color-muted);
 }
 

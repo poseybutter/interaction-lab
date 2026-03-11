@@ -1,295 +1,267 @@
-/* Code Block (ChatGPT 스타일: 라이트/다크 모드 대응) */
+/* ==========================================================================
+  Code Block — Gemini 스타일 (라이트/다크 테마)
+  - 헤더·본문 배경·구분선·복사 버튼·문법 강조 색상 통일
+========================================================================== */
 
-.g-codeblock{
-  border:1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow:hidden;
-  
-  /* 다크 모드 (기본) */
-  background: linear-gradient(180deg, rgba(0,0,0,.86), rgba(0,0,0,.94));
-  background-color:#000; /* 렌더링 안정성 */
-  color: #e5e7eb;
+/* Gemini 팔레트: 라이트 */
+:root {
+  --code-gemini-bg: #f7f8fa;
+  --code-gemini-header-bg: #ffffff;
+  --code-gemini-text: #3c4043;
+  --code-gemini-muted: #70757a;
+  --code-gemini-border: #dadce0;
+  --code-gemini-accent: #d93025;        /* 리스트 기호, 강조 */
+  --code-gemini-keyword: #0d8158;       /* 키워드/문자열 녹색 */
+  --code-gemini-heading: #1a73e8;       /* # 제목 톤 (라이트에서는 블루·그린 혼용 가능) */
 }
 
-/* 라이트 모드: GPT처럼 하얗게 */
-html[data-theme="light"] .g-codeblock{
-  background: #fff;
-  color: #1f2937;
-  border-color: #e5e7eb;
+/* Gemini 팔레트: 다크 */
+html[data-theme="dark"] {
+  --code-gemini-bg: #2d2d2d;
+  --code-gemini-header-bg: #383838;
+  --code-gemini-text: #e0e0e0;
+  --code-gemini-muted: #9aa0a6;
+  --code-gemini-border: #5f6368;
+  --code-gemini-accent: #e06c75;        /* 리스트 기호, 로즈 */
+  --code-gemini-keyword: #98c379;       /* 키워드/하이라이트 녹색 */
+  --code-gemini-heading: #79c0ff;       /* # 제목 시안블루 */
 }
 
-.g-codeblock-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
+/* ==========================================================================
+  .g-codeblock (공통 코드 블록)
+========================================================================== */
+
+.g-codeblock {
+  border: 1px solid var(--code-gemini-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--code-gemini-bg);
+  color: var(--code-gemini-text);
+}
+
+.g-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom:1px solid rgba(255,255,255,.14);
-  
-  /* 다크 모드 */
-  background: rgba(255,255,255,.03);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--code-gemini-border);
+  background: var(--code-gemini-header-bg);
 }
 
-/* 라이트 모드 헤더 */
-html[data-theme="light"] .g-codeblock-header{
-  background: #f9fafb;
-  border-bottom-color: #e5e7eb;
+.g-codeblock-lang {
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--code-gemini-text);
 }
 
-.g-codeblock-lang{
-  font-size:1.2rem;
-  letter-spacing:.06em;
-  text-transform:uppercase;
-  color: #9ca3af;
-}
-
-html[data-theme="light"] .g-codeblock-lang{
-  color: #6b7280;
-}
-
-.g-codeblock-copy{
-  border:1px solid rgba(255,255,255,.14);
-  background:transparent;
-  color: #e5e7eb;
-  border-radius: .9rem;
-  padding:.6rem .9rem;
-  font:inherit;
-  cursor:pointer;
-  opacity:.72;
-  display:inline-flex;
-  align-items:center;
-  gap:.6rem;
+.g-codeblock-copy {
+  border: none;
+  background: transparent;
+  color: var(--code-gemini-muted);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 1.3rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition:
-    opacity var(--motion-duration-fast) var(--motion-ease-standard),
-    background var(--motion-duration-fast) var(--motion-ease-standard),
-    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
-/* 라이트 모드 복사 버튼 */
-html[data-theme="light"] .g-codeblock-copy{
-  border-color: #d1d5db;
-  color: #374151;
-}
-
-.g-codeblock-copy-ico{--icon-size: 1.6rem}
-
-/* ChatGPT 느낌: hover/focus-within에서 더 선명하게 */
 .g-codeblock:hover .g-codeblock-copy,
-.g-codeblock:focus-within .g-codeblock-copy{opacity:1}
-
-.g-codeblock-copy:hover{background:rgba(255,255,255,.06)}
-html[data-theme="light"] .g-codeblock-copy:hover{background:rgba(15,23,42,.04)}
-
-.g-codeblock-copy:focus-visible{outline:2px solid var(--color-primary); outline-offset:2px}
-
-.g-codeblock-copy.is-copied{
-  border-color: rgba(34,197,94,.6);
-  background: rgba(34,197,94,.12);
-  color: #22c55e;
-  opacity: 1;
+.g-codeblock:focus-within .g-codeblock-copy {
+  color: var(--code-gemini-text);
 }
 
-html[data-theme="light"] .g-codeblock-copy.is-copied{
-  border-color: rgba(22,163,74,.6);
-  background: rgba(34,197,94,.08);
-  color: #16a34a;
+.g-codeblock-copy:hover {
+  background: color-mix(in srgb, var(--code-gemini-text) 10%, transparent);
 }
 
-.g-codeblock-pre{
-  margin:0;
-  padding: var(--space-3);
-  overflow:auto;
-  line-height: 1.6;
+html[data-theme="light"] .g-codeblock-copy:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.g-codeblock-copy:focus-visible {
+  outline: 2px solid var(--code-gemini-heading);
+  outline-offset: 2px;
+}
+
+.g-codeblock-copy.is-copied {
+  color: var(--code-gemini-keyword);
+  background: color-mix(in srgb, var(--code-gemini-keyword) 12%, transparent);
+}
+
+.g-codeblock-copy-ico {
+  --icon-size: 1.6rem;
+}
+
+.g-codeblock-pre {
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  line-height: 1.65;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: 1.35rem;
+  font-size: 1.4rem;
+  tab-size: 2;
 }
 
-.g-codeblock-pre:focus-visible{
-  outline:2px solid var(--color-primary);
-  outline-offset:2px;
+.g-codeblock-pre::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
 }
 
-.g-codeblock-code{
+.g-codeblock-pre::-webkit-scrollbar-track {
+  background: var(--code-gemini-bg);
+}
+
+.g-codeblock-pre::-webkit-scrollbar-thumb {
+  background: var(--code-gemini-border);
+  border-radius: 4px;
+}
+
+.g-codeblock-pre:focus-visible {
+  outline: 2px solid var(--code-gemini-heading);
+  outline-offset: -2px;
+}
+
+.g-codeblock-code {
   color: inherit;
   white-space: pre;
-  /* 브라우저 기본 code 스타일(UA stylesheet)로 인해 폰트가 따로 잡히는 현상 방지 */
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
 }
 
-/* ============================================================================
-   Highlight.js (가벼운 에디터 느낌 테마)
-   - 배경은 .g-codeblock이 담당, 토큰 컬러만 정의
-============================================================================ */
+/* Highlight.js — Gemini 톤 */
+.g-codeblock {
+  --hljs-comment: var(--code-gemini-muted);
+  --hljs-keyword: var(--code-gemini-heading);
+  --hljs-string: var(--code-gemini-keyword);
+  --hljs-number: var(--code-gemini-accent);
+  --hljs-fn: var(--code-gemini-heading);
+  --hljs-var: var(--code-gemini-accent);
 
-.g-codeblock{
-  /* 기본값은 안전하게 “상속” */
-  --hljs-comment: currentColor;
-  --hljs-keyword: currentColor;
-  --hljs-string: currentColor;
-  --hljs-number: currentColor;
-  --hljs-fn: currentColor;
-  --hljs-var: currentColor;
-
-  .hljs{background:transparent; color: inherit}
+  .hljs {
+    background: transparent;
+    color: inherit;
+  }
 
   .hljs-comment,
-  .hljs-quote{color: var(--hljs-comment)}
+  .hljs-quote {
+    color: var(--hljs-comment);
+  }
 
   .hljs-keyword,
   .hljs-selector-tag,
   .hljs-literal,
-  .hljs-built_in{color: var(--hljs-keyword)}
+  .hljs-built_in {
+    color: var(--hljs-keyword);
+  }
 
   .hljs-string,
   .hljs-attr,
   .hljs-attribute,
   .hljs-template-tag,
-  .hljs-template-variable{color: var(--hljs-string)}
+  .hljs-template-variable {
+    color: var(--hljs-string);
+  }
 
-  .hljs-number{color: var(--hljs-number)}
+  .hljs-number {
+    color: var(--hljs-number);
+  }
 
   .hljs-title,
   .hljs-title.function_,
-  .hljs-function .hljs-title{color: var(--hljs-fn)}
+  .hljs-function .hljs-title {
+    color: var(--hljs-fn);
+  }
 
   .hljs-variable,
-  .hljs-params{color: var(--hljs-var)}
+  .hljs-params {
+    color: var(--hljs-var);
+  }
 }
 
-/* 라이트/다크를 “확실하게” 분기 */
-html[data-theme="light"] .g-codeblock{
-  --hljs-comment: #9ca3af; /* gray-400: 주석은 더 연하게 */
-  --hljs-keyword: #7c3aed; /* violet-600 */
-  --hljs-string: #059669;  /* emerald-600 */
-  --hljs-number: #d97706;  /* amber-600 */
-  --hljs-fn: #2563eb;      /* blue-600 */
-  --hljs-var: #b45309;     /* amber-700 */
-}
+/* ==========================================================================
+  .code-block (Export/랩 페이지용) — 동일 Gemini 스타일
+========================================================================== */
 
-html[data-theme="dark"] .g-codeblock{
-  --hljs-comment: rgba(148,163,184,.65); /* slate-400 (muted) */
-  --hljs-keyword: #c084fc; /* violet-400 */
-  --hljs-string: #34d399;  /* emerald-400 */
-  --hljs-number: #fbbf24;  /* amber-400 */
-  --hljs-fn: #60a5fa;      /* blue-400 */
-  --hljs-var: #facc15;     /* yellow-400 */
-}
-
-/* ============================================================================
-   .code-block 클래스용 스타일 (Interaction Lab 페이지용)
-   - .g-codeblock과 동일한 스타일이지만 클래스 이름 다름
-============================================================================ */
-
-.code-block{
-  border:1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow:hidden;
-  
-  /* 다크 모드 (기본) */
-  background: #0f172a;
-  color: #e5e7eb;
+.code-block {
+  border: 1px solid var(--code-gemini-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--code-gemini-bg);
+  color: var(--code-gemini-text);
   margin: var(--space-4) 0;
 }
 
-html[data-theme="light"] .code-block{
-  background: #fff;
-  color: #1f2937;
-  border-color: #e5e7eb;
-}
-
-.code-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom:1px solid rgba(255,255,255,.14);
-  
-  /* 다크 모드 */
-  background: rgba(255,255,255,.03);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--code-gemini-border);
+  background: var(--code-gemini-header-bg);
 }
 
-html[data-theme="light"] .code-header{
-  background: #f9fafb;
-  border-bottom-color: #e5e7eb;
-}
-
-.code-lang{
-  font-size:1.2rem;
-  letter-spacing:.06em;
-  text-transform:uppercase;
-  color: #9ca3af;
-  font-weight: 500;
-}
-
-html[data-theme="light"] .code-lang{
-  color: #6b7280;
-}
-
-.btn-copy{
-  border:1px solid rgba(255,255,255,.14);
-  background:transparent;
-  color: #e5e7eb;
-  border-radius: var(--radius-sm);
-  padding:.6rem 1.2rem;
+.code-lang {
   font-size: 1.3rem;
   font-weight: 500;
-  cursor:pointer;
-  opacity:.72;
-  display:inline-flex;
-  align-items:center;
-  gap:.6rem;
-  transition:
-    opacity var(--motion-duration-fast) var(--motion-ease-standard),
-    background var(--motion-duration-fast) var(--motion-ease-standard),
-    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+  letter-spacing: 0.02em;
+  color: var(--code-gemini-text);
 }
 
-html[data-theme="light"] .btn-copy{
-  border-color: #d1d5db;
-  color: #374151;
+.btn-copy {
+  border: none;
+  background: transparent;
+  color: var(--code-gemini-muted);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 1.3rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 .code-block:hover .btn-copy,
-.code-block:focus-within .btn-copy{
-  opacity:1;
+.code-block:focus-within .btn-copy {
+  color: var(--code-gemini-text);
 }
 
-.btn-copy:hover{
-  background:rgba(255,255,255,.08);
-  border-color: rgba(255,255,255,.24);
+.btn-copy:hover {
+  background: color-mix(in srgb, var(--code-gemini-text) 10%, transparent);
 }
 
-html[data-theme="light"] .btn-copy:hover{
-  background:rgba(15,23,42,.05);
-  border-color: #9ca3af;
+html[data-theme="light"] .btn-copy:hover {
+  background: rgba(0, 0, 0, 0.06);
 }
 
-.btn-copy:focus-visible{
-  outline:2px solid var(--color-primary);
-  outline-offset:2px;
+.btn-copy:focus-visible {
+  outline: 2px solid var(--code-gemini-heading);
+  outline-offset: 2px;
 }
 
-.btn-copy.is-copied{
-  border-color: rgba(34,197,94,.6);
-  background: rgba(34,197,94,.12);
-  color: #22c55e;
-  opacity: 1;
+.btn-copy.is-copied {
+  color: var(--code-gemini-keyword);
+  background: color-mix(in srgb, var(--code-gemini-keyword) 12%, transparent);
 }
 
-html[data-theme="light"] .btn-copy.is-copied{
-  border-color: rgba(22,163,74,.6);
-  background: rgba(34,197,94,.08);
-  color: #16a34a;
-}
-
-.code-pre{
-  margin:0;
-  padding: var(--space-4);
-  overflow:auto;
-  line-height: 1.7;
+.code-pre {
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  line-height: 1.65;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 1.4rem;
   tab-size: 2;
@@ -301,61 +273,38 @@ html[data-theme="light"] .btn-copy.is-copied{
 }
 
 .code-pre::-webkit-scrollbar-track {
-  background: rgba(255,255,255,.05);
+  background: var(--code-gemini-bg);
 }
 
 .code-pre::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,.2);
+  background: var(--code-gemini-border);
   border-radius: 4px;
 }
 
-html[data-theme="light"] .code-pre::-webkit-scrollbar-track {
-  background: #f3f4f6;
+.code-pre:focus-visible {
+  outline: 2px solid var(--code-gemini-heading);
+  outline-offset: -2px;
 }
 
-html[data-theme="light"] .code-pre::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-}
-
-.code-pre:focus-visible{
-  outline:2px solid var(--color-primary);
-  outline-offset:-2px;
-}
-
-.code-content{
+.code-content {
   color: inherit;
   white-space: pre;
   font-size: inherit;
   line-height: inherit;
 }
 
-/* JSON 구문 강조 (간단 버전) */
+/* JSON 구문 강조 — Gemini 톤 */
 .code-content {
   .json-key {
-    color: #8b5cf6; /* 보라색 */
+    color: var(--code-gemini-heading);
   }
   .json-string {
-    color: #10b981; /* 초록색 */
+    color: var(--code-gemini-keyword);
   }
   .json-number {
-    color: #f59e0b; /* 주황색 */
+    color: var(--code-gemini-accent);
   }
   .json-boolean {
-    color: #3b82f6; /* 파란색 */
-  }
-}
-
-html[data-theme="light"] .code-content {
-  .json-key {
-    color: #7c3aed;
-  }
-  .json-string {
-    color: #059669;
-  }
-  .json-number {
-    color: #d97706;
-  }
-  .json-boolean {
-    color: #2563eb;
+    color: var(--code-gemini-heading);
   }
 }

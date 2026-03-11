@@ -6,6 +6,7 @@
   <title>scale demo preview</title>
   <meta name="description" content="Demo Scale 프리뷰 (순수 HTML/CSS/JS)" />
   <link rel="stylesheet" href="/content/runtime/fonts.css" />
+  <link rel="stylesheet" href="../shared/demo-preview.css" />
   <link rel="stylesheet" href="./preview.css" />
 </head>
 <body>
@@ -14,11 +15,12 @@
       <p class="demo-spacer-text">스크롤 트리거 테스트용 여백입니다. 아래로 스크롤해 카드가 화면에 들어올 때 재생됩니다.</p>
     </section>
     <section class="demo-stage" aria-label="데모 스테이지">
-      <article class="krds-card is-scale" data-lab-target="scale" aria-label="Scale 대상">
-        <h1 class="demo-title">Scale Demo</h1>
-        <p class="demo-desc">fromScale과 opacity를 바꿔보세요.</p>
-        <button type="button" class="krds-btn small js-replay" aria-label="다시 재생">다시 재생</button>
-      </article>
+      <ul class="demo-item-list" aria-label="Scale 대상 목록">
+        <li><article class="krds-card is-scale" data-lab-target="scale" aria-label="Scale 1"><span class="demo-card-label">1</span><p class="demo-desc">Stagger를 켜면 순서대로 등장.</p></article></li>
+        <li><article class="krds-card is-scale" data-lab-target="scale" aria-label="Scale 2"><span class="demo-card-label">2</span><p class="demo-desc">여러 요소에 같은 애니메이션.</p></article></li>
+        <li><article class="krds-card is-scale" data-lab-target="scale" aria-label="Scale 3"><span class="demo-card-label">3</span><p class="demo-desc">fromScale·opacity 공통 적용.</p></article></li>
+        <li><article class="krds-card is-scale" data-lab-target="scale" aria-label="Scale 4"><span class="demo-card-label">4</span><button type="button" class="krds-btn small js-replay" aria-label="다시 재생">다시 재생</button></article></li>
+      </ul>
     </section>
     <section class="demo-spacer" aria-label="스크롤 테스트 공간 (하단)">
       <p class="demo-spacer-text">아래쪽 여백입니다. 위로 스크롤해서 다시 진입 테스트도 해보세요.</p>

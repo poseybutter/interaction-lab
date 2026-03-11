@@ -11,7 +11,7 @@
       id: "home-hero-scale",
       preset: "scale",
       target: ".is-scale",
-      trigger: { type: "scroll", once: true, threshold: 0.2, rootMargin: "0px 0px -10% 0px" },
+      trigger: { type: "scroll", playOnce: true, scrollVisibleRatio: 0.2, scrollEntryMargin: "0px 0px -10% 0px" },
       vars: { duration: 900, delay: 0, easing: "ease-out", fromScale: 0.9, opacity: 0 }
     }
   ];

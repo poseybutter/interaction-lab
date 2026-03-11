@@ -1,0 +1,40 @@
+/* Draw SVG: stroke-dasharray/offset으로 그리기 애니메이션 (SVG Artista 스타일) */
+
+.svg-draw-wrap {
+  padding: 2rem;
+  color: #00ccae;
+}
+
+.svg-draw {
+  width: min(320px, 100%);
+  height: auto;
+  display: block;
+  margin: 0 auto 1.6rem;
+}
+
+.svg-draw-path {
+  stroke-dasharray: var(--lab-path-length, 1000);
+  stroke-dashoffset: var(--lab-path-length, 1000);
+  animation: svg-draw var(--lab-duration) var(--lab-easing) var(--lab-delay) both;
+}
+
+@keyframes svg-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.svg-draw-path.is-draw-ready {
+  animation: none;
+  stroke-dashoffset: var(--lab-path-length);
+}
+
+.svg-draw-path.is-draw-animating {
+  animation: svg-draw var(--lab-duration) var(--lab-easing) var(--lab-delay) both;
+}
+
+.demo-desc {
+  margin: 0 0 1rem;
+  font-size: 1.4rem;
+  color: rgba(230, 237, 243, 0.8);
+}

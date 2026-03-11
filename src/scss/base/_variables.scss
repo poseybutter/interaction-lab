@@ -37,21 +37,18 @@
 
 /* 토큰 */
 :root{
-  /* Color */
-  /* KRDS 토큰 기반 매핑(기본: 라이트) */
-  --color-bg: var(--krds-light-color-background-gray-subtler, #f8fafc);
-  /* 호환 alias(기존 코드에서 --color-background를 쓰는 경우 대비) */
+  /* Color - KRDS 토큰 통일 (fallback은 KRDS 프리미티브) */
+  --color-bg: var(--krds-light-color-background-gray-subtler, #f4f5f6);
   --color-background: var(--color-bg);
   --color-surface: var(--krds-light-color-surface-white, #ffffff);
-  --color-surface-2: var(--krds-light-color-surface-gray-subtler, #f1f5f9);
-  --color-text: var(--krds-light-color-text-basic, #0f172a);
-  --color-muted: var(--krds-light-color-text-subtle, #475569);
-  /* 호환 alias(기존 코드에서 --color-text-secondary를 쓰는 경우 대비) */
+  --color-surface-2: var(--krds-light-color-surface-gray-subtler, #f4f5f6);
+  --color-text: var(--krds-light-color-text-basic, #1e2124);
+  --color-muted: var(--krds-light-color-text-subtle, #464c53);
   --color-text-secondary: var(--color-muted);
-  --color-border: var(--krds-light-color-border-gray-light, rgba(15, 23, 42, .12));
-  --color-primary: var(--krds-light-color-element-primary, #2563eb);
-  --color-primary-2: var(--krds-light-color-link-hover, #1d4ed8);
-  --color-danger: var(--krds-light-color-border-danger, #dc2626);
+  --color-border: var(--krds-light-color-border-gray-light, #cdd1d5);
+  --color-primary: var(--krds-light-color-element-primary, #256ef4);
+  --color-primary-2: var(--krds-light-color-link-hover, #0b50d0);
+  --color-danger: var(--krds-light-color-border-danger, #b91c1c);
 
   /* Space */
   --space-1: .4rem;
@@ -137,53 +134,53 @@
   --ff: var(--font-base);
   --fs: 1.8rem;
   --lh: 1.5;
-  --gray700: #616161;
-  --cl: var(--color-text, var(--gray700));
+  --gray700: #58616a;
+  --cl: var(--color-text);
 
-  /* Switch(라이트) */
-  --switch-bg: rgba(15, 23, 42, .18);
-  --switch-border: rgba(15, 23, 42, .18);
-  --switch-bg-checked: #2563eb;
-  --switch-border-checked: rgba(37, 99, 235, .35);
-  --switch-thumb-bg: #ffffff;
-  --switch-thumb-border: rgba(15, 23, 42, .10);
+  /* Switch(라이트) - KRDS */
+  --switch-bg: var(--krds-color-light-gray-20, #cdd1d5);
+  --switch-border: var(--krds-color-light-gray-20, #cdd1d5);
+  --switch-bg-checked: var(--krds-light-color-element-primary, #256ef4);
+  --switch-border-checked: var(--krds-color-light-primary-30, #86aff9);
+  --switch-thumb-bg: var(--krds-color-light-gray-0, #ffffff);
+  --switch-thumb-border: var(--krds-color-light-gray-20, #cdd1d5);
 
-  /* Code Block 토큰(라이트) */
-  --code-bg: #0f172a;
-  --code-header-bg: rgba(15, 23, 42, .92);
-  --code-text: #e5e7eb;
-  --code-muted: rgba(229,231,235,.75);
-  --code-border: rgba(255,255,255,.14);
+  /* Code Block 토큰(라이트) - KRDS gray */
+  --code-bg: var(--krds-color-light-gray-90, #1e2124);
+  --code-header-bg: var(--krds-color-light-gray-95, #131416);
+  --code-text: var(--krds-color-light-gray-10, #e6e8ea);
+  --code-muted: var(--krds-color-light-gray-30, #b1b8be);
+  --code-border: var(--krds-color-light-gray-70, #464c53);
   --code-radius: 1.2rem;
 }
 
 html[data-theme="dark"]{
-  /* KRDS “inverse” 토큰 기반 다크 매핑(원본에 다크 토큰이 들어오면 여기만 교체) */
-  --color-bg: var(--krds-light-color-background-inverse, #0b0f17);
-  --color-surface: var(--krds-light-color-surface-inverse, #111827);
-  --color-surface-2: var(--krds-color-light-gray-95, #0f172a);
-  --color-text: var(--krds-light-color-text-basic-inverse, #e5e7eb);
-  --color-muted: var(--krds-light-color-text-subtle-inverse, #9ca3af);
-  --color-border: rgba(255,255,255,.10);
-  --color-primary: var(--krds-light-color-element-primary, #3b82f6);
-  --color-primary-2: var(--krds-light-color-link-default, #60a5fa);
+  /* KRDS 다크 - inverse/gray 프리미티브 */
+  --color-bg: var(--krds-light-color-background-inverse, #131416);
+  --color-surface: var(--krds-light-color-surface-inverse, #1e2124);
+  --color-surface-2: var(--krds-color-light-gray-95, #131416);
+  --color-text: var(--krds-light-color-text-basic-inverse, #ffffff);
+  --color-muted: var(--krds-light-color-text-subtle-inverse, #b1b8be);
+  --color-border: var(--krds-color-light-gray-70, #464c53);
+  --color-primary: var(--krds-dark-color-element-primary, #4c87f6);
+  --color-primary-2: var(--krds-dark-color-element-primary-hover, #86aff9);
   --color-danger: #ef4444;
 
   --shadow-sm: 0 6px 20px rgba(0,0,0,.35);
 
-  /* Switch(다크) */
-  --switch-bg: rgba(255,255,255,.16);
-  --switch-border: rgba(255,255,255,.12);
-  --switch-bg-checked: #3b82f6;
-  --switch-border-checked: rgba(59, 130, 246, .40);
-  --switch-thumb-bg: #ffffff;
-  --switch-thumb-border: rgba(0,0,0,.10);
+  /* Switch(다크) - KRDS */
+  --switch-bg: var(--krds-color-light-gray-70, #464c53);
+  --switch-border: var(--krds-color-light-gray-70, #464c53);
+  --switch-bg-checked: var(--krds-dark-color-element-primary, #4c87f6);
+  --switch-border-checked: var(--krds-color-light-primary-40, #4c87f6);
+  --switch-thumb-bg: var(--krds-color-light-gray-0, #ffffff);
+  --switch-thumb-border: var(--krds-color-light-gray-80, #33363d);
 
-  /* Code Block 토큰(다크) */
-  --code-bg: #0b1220;
-  --code-header-bg: rgba(11, 18, 32, .92);
-  --code-text: #e5e7eb;
-  --code-muted: rgba(229,231,235,.75);
-  --code-border: rgba(255,255,255,.12);
+  /* Code Block 토큰(다크) - KRDS */
+  --code-bg: var(--krds-color-light-gray-95, #131416);
+  --code-header-bg: var(--krds-color-light-gray-100, #000000);
+  --code-text: var(--krds-color-light-gray-10, #e6e8ea);
+  --code-muted: var(--krds-color-light-gray-30, #b1b8be);
+  --code-border: var(--krds-color-light-gray-70, #464c53);
 }
 

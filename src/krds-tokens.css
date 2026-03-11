@@ -56,10 +56,14 @@
   --krds-light-color-link-pressed:var(--krds-color-light-primary-70);
 
   --krds-light-color-element-primary:var(--krds-color-light-primary-50);
+  --krds-light-color-element-primary-hover:var(--krds-color-light-primary-60);
+  --krds-light-color-button-disabled-fill:var(--krds-color-light-gray-10);
+
+  /* 다크 모드용 (data-theme="dark"에서 사용) */
+  --krds-dark-color-background-white:var(--krds-color-light-gray-90);
+  --krds-dark-color-surface-gray-subtler:var(--krds-color-light-gray-80);
+  --krds-dark-color-border-gray:rgba(255,255,255,.12);
+  --krds-dark-color-text-basic:var(--krds-color-light-gray-0);
+  --krds-dark-color-element-primary:var(--krds-color-light-primary-40);
+  --krds-dark-color-element-primary-hover:var(--krds-color-light-primary-30);
 }
-
-/* TODO:
-  - Posey: 여기 파일은 “KRDS 토큰 원본”을 그대로 붙여넣어 확장합니다.
-  - 현재는 최소 동작/매핑을 위한 발췌본입니다. (전체 토큰은 사용자 제공 원본으로 교체/추가)
-*/
-

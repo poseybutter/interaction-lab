@@ -10,8 +10,8 @@
   gap: 0.6rem;
   padding: 0.9rem 1.2rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -21,12 +21,12 @@
     border-color var(--motion-duration-fast) var(--motion-ease-standard);
   
   &:hover {
-    background: rgba(15, 23, 42, 0.06);
-    border-color: rgba(15, 23, 42, 0.20);
+    background: color-mix(in srgb, var(--color-border) 15%, var(--color-surface));
+    border-color: var(--color-border);
     
     html[data-theme="dark"] & {
-      background: rgba(255, 255, 255, 0.10);
-      border-color: rgba(255, 255, 255, 0.20);
+      background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+      border-color: var(--krds-color-light-gray-60, #58616a);
     }
   }
   
@@ -46,8 +46,8 @@
 }
 
 .g-btn-primary {
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.95), rgba(37, 99, 235, 0.92));
-  border-color: rgba(59, 130, 246, 0.35);
+  background: var(--color-primary);
+  border-color: var(--krds-light-color-link-hover, #0b50d0);
 }
 
 .g-btn-ghost {
@@ -69,13 +69,13 @@
   &.large { @include button-size(large); }
   &.xlarge { @include button-size(xlarge); }
   
-  // Primary 버튼
+  // Primary 버튼 - KRDS
   &.primary {
-    background-color: var(--krds-light-color-element-primary, #2563eb);
-    color: #ffffff;
+    background-color: var(--krds-light-color-element-primary);
+    color: var(--krds-color-light-gray-0, #ffffff);
     
     &:hover:not(:disabled) {
-      background-color: var(--krds-light-color-element-primary-hover, #1e50c9);
+      background-color: var(--krds-light-color-element-primary-hover);
     }
     
     html[data-theme="dark"] & {
@@ -87,10 +87,10 @@
     }
   }
   
-  // Border 버튼 (아이콘 전용)
+  // Border 버튼 (아이콘 전용) - KRDS
   &.border {
-    background-color: var(--krds-light-color-background-white, #ffffff);
-    border: 0.1rem solid var(--krds-light-color-border-gray, rgba(0, 0, 0, 0.12));
+    background-color: var(--krds-light-color-background-white);
+    border: 0.1rem solid var(--krds-light-color-border-gray);
     border-radius: var(--krds-radius-max, 999px);
     padding: 0;
     
@@ -116,15 +116,15 @@
     }
     
     &:hover:not(:disabled) {
-      background-color: var(--krds-light-color-surface-gray-subtler, #f8fafc);
+      background-color: var(--krds-light-color-surface-gray-subtler);
     }
     
     html[data-theme="dark"] & {
-      background-color: var(--krds-dark-color-background-white, #1e2124);
-      border-color: var(--krds-dark-color-border-gray, rgba(255, 255, 255, 0.12));
+      background-color: var(--krds-dark-color-background-white);
+      border-color: var(--krds-dark-color-border-gray);
       
       &:hover:not(:disabled) {
-        background-color: var(--krds-dark-color-surface-gray-subtler, #33363d);
+        background-color: var(--krds-dark-color-surface-gray-subtler);
       }
     }
   }

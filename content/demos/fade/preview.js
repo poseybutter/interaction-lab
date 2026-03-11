@@ -20,7 +20,7 @@
 
   var normalizeConfig = function (cfg) {
     var c = cfg || {};
-    var pc = c.playCount != null ? c.playCount : c.iterations; // 하위 호환
+    var pc = c.playCount != null ? c.playCount : c.iterations;
     var playCount = 1;
     if (typeof pc === "string" && pc.trim().toLowerCase() === "infinite") {
       playCount = "infinite";
@@ -28,6 +28,7 @@
       var n = Math.floor(Number(pc));
       playCount = Number.isFinite(n) && n >= 1 && n <= 99 ? n : 1;
     }
+    var vp = c.viewport && typeof c.viewport === "object" ? c.viewport : { breakpoints: [] };
     return {
       direction:
         c.direction === "left" || c.direction === "right" || c.direction === "top" || c.direction === "bottom"
@@ -39,8 +40,40 @@
       easing: typeof c.easing === "string" && c.easing.trim() ? c.easing.trim() : "cubic-bezier(0.2, 0.8, 0.2, 1)",
       distance: Math.abs(clamp(c.distance, 0, 400)),
       opacity: clamp(c.opacity, 0, 1),
+      stagger: Math.max(0, clamp(c.stagger, 0, 5000)),
+      staggerFrom: c.staggerFrom === "center" || c.staggerFrom === "end" ? c.staggerFrom : "start",
+      viewport: { breakpoints: Array.isArray(vp.breakpoints) ? vp.breakpoints : [] },
       trigger: c.trigger && typeof c.trigger === "object" ? c.trigger : { type: "immediate" }
     };
+  };
+
+  /** 현재 너비에 맞는 config 반환 (viewport.breakpoints 기준) */
+  var getResolvedConfig = function (config, width) {
+    if (!config) return config;
+    var breakpoints = (config.viewport && config.viewport.breakpoints) || [];
+    if (!breakpoints.length) return config;
+    var w = Number(width);
+    if (!Number.isFinite(w)) return config;
+    var matched = breakpoints.find(function (b) {
+      return b && Number(b.maxWidth) >= 0 && w <= Number(b.maxWidth);
+    });
+    if (!matched || !matched.vars || typeof matched.vars !== "object") return config;
+    return Object.assign({}, config, matched.vars);
+  };
+
+  var getStaggerDelayIndex = function (index, length, from) {
+    if (from === "end") return length - 1 - index;
+    if (from === "center") {
+      var half = (length - 1) / 2;
+      return Math.abs(index - half);
+    }
+    return index;
+  };
+
+  var getTargets = function (config) {
+    var list = Array.prototype.slice.call(document.querySelectorAll(TARGET_SELECTOR));
+    if (list.length === 0) return [];
+    return list;
   };
 
   var resolveXY = function (direction, distance) {
@@ -54,30 +87,42 @@
   };
 
   var applyConfig = function (config) {
-    if (!target) return;
+    var targets = getTargets(config);
+    if (targets.length === 0) return;
     var xy = resolveXY(config.direction, config.distance);
-    target.style.setProperty("--lab-duration", config.duration + "ms");
-    target.style.setProperty("--lab-delay", config.delay + "ms");
-    target.style.setProperty("--lab-play-count", String(config.playCount));
-    target.style.setProperty("--lab-easing", config.easing);
-    target.style.setProperty("--lab-x", xy.x + "px");
-    target.style.setProperty("--lab-y", xy.y + "px");
-    target.style.setProperty("--lab-opacity", String(config.opacity));
+    var len = targets.length;
+    for (var i = 0; i < len; i++) {
+      var el = targets[i];
+      var staggerIdx = getStaggerDelayIndex(i, len, config.staggerFrom);
+      var delayMs = config.delay + staggerIdx * config.stagger;
+      el.style.setProperty("--lab-duration", config.duration + "ms");
+      el.style.setProperty("--lab-delay", delayMs + "ms");
+      el.style.setProperty("--lab-play-count", String(config.playCount));
+      el.style.setProperty("--lab-easing", config.easing);
+      el.style.setProperty("--lab-x", xy.x + "px");
+      el.style.setProperty("--lab-y", xy.y + "px");
+      el.style.setProperty("--lab-opacity", String(config.opacity));
+    }
   };
 
-  var reset = function () {
-    if (!target) return;
-    target.classList.remove("is-fade-animating");
-    target.classList.add("is-fade-ready");
+  var reset = function (config) {
+    var targets = getTargets(config || lastConfig);
+    for (var i = 0; i < targets.length; i++) {
+      var el = targets[i];
+      el.classList.remove("is-fade-animating");
+      el.classList.add("is-fade-ready");
+    }
   };
 
-  var play = function () {
-    if (!target) return;
-    reset();
-    // reflow로 animation 재시작 보장
-    // eslint-disable-next-line no-unused-expressions
-    target.offsetWidth;
-    target.classList.add("is-fade-animating");
+  var play = function (config) {
+    var targets = getTargets(config || lastConfig);
+    if (targets.length === 0) return;
+    reset(config);
+    for (var i = 0; i < targets.length; i++) {
+      var el = targets[i];
+      void el.offsetWidth;
+      el.classList.add("is-fade-animating");
+    }
   };
 
   var parsePlayCount = function (v) {
@@ -87,13 +132,14 @@
   };
 
   var playSequence = function () {
-    if (!target || !lastConfig) return;
+    var targets = getTargets(lastConfig);
+    if (targets.length === 0 || !lastConfig) return;
+    var firstEl = targets[0];
 
-    // 이전 시퀀스 정리
     seqId += 1;
     if (onEnd) {
       try {
-        target.removeEventListener("animationend", onEnd);
+        firstEl.removeEventListener("animationend", onEnd);
       } catch (e) {}
       onEnd = null;
     }
@@ -103,34 +149,44 @@
 
     onEnd = function (e) {
       if (myId !== seqId) return;
-      if (e && e.target !== target) return;
+      if (e && e.target !== firstEl) return;
 
       if (remaining !== Infinity) remaining -= 1;
       if (remaining === Infinity || remaining > 0) {
-        play(); // 다음 play에서도 animation-delay가 다시 적용됨
+        play(lastConfig);
       } else {
         try {
-          target.removeEventListener("animationend", onEnd);
+          firstEl.removeEventListener("animationend", onEnd);
         } catch (err) {}
         onEnd = null;
       }
     };
 
-    target.addEventListener("animationend", onEnd);
-    play();
+    firstEl.addEventListener("animationend", onEnd);
+    play(lastConfig);
   };
 
+  // 직렬화 형태(trigger.scroll, trigger.clickTarget) 또는 예전 flat 형태 모두 수용 → 내부용 flat 반환
   var normalizeTrigger = function (trigger) {
     var t = trigger && typeof trigger === "object" ? trigger : {};
+    var scroll = t.scroll && typeof t.scroll === "object" ? t.scroll : {};
     var type = t.type === "scroll" || t.type === "click" || t.type === "immediate" ? t.type : "immediate";
-    var scrollDirection = t.scrollDirection === "down" || t.scrollDirection === "up" || t.scrollDirection === "both" ? t.scrollDirection : "both";
+    var scrollDirection = scroll.direction === "down" || scroll.direction === "up" || scroll.direction === "both"
+      ? scroll.direction
+      : (t.scrollDirection === "down" || t.scrollDirection === "up" || t.scrollDirection === "both" ? t.scrollDirection : "both");
+    var scrollVisibleRatio = typeof scroll.visibleRatio === "number" ? scroll.visibleRatio
+      : (typeof t.scrollVisibleRatio === "number" ? t.scrollVisibleRatio : (typeof t.threshold === "number" ? t.threshold : 0.2));
+    var scrollEntryMargin = typeof scroll.entryMargin === "string" ? scroll.entryMargin
+      : (typeof t.scrollEntryMargin === "string" ? t.scrollEntryMargin : (typeof t.rootMargin === "string" ? t.rootMargin : "0px 0px -10% 0px"));
+    var playOnce = scroll.playOnce !== undefined ? !!scroll.playOnce : (t.playOnce !== undefined ? !!t.playOnce : (t.once !== false));
+    var clickSelector = typeof t.clickTarget === "string" ? t.clickTarget : (typeof t.clickSelector === "string" ? t.clickSelector : (typeof t.selector === "string" ? t.selector : ""));
     return {
       type: type,
-      once: t.once !== false,
+      playOnce: playOnce,
       scrollDirection: scrollDirection,
-      threshold: typeof t.threshold === "number" ? t.threshold : 0.2,
-      rootMargin: typeof t.rootMargin === "string" ? t.rootMargin : "0px 0px -10% 0px",
-      selector: typeof t.selector === "string" ? t.selector : ""
+      scrollVisibleRatio: scrollVisibleRatio,
+      scrollEntryMargin: scrollEntryMargin,
+      clickSelector: clickSelector
     };
   };
 
@@ -141,6 +197,10 @@
       } catch (e) {}
       triggerCleanup = null;
     }
+
+    var targets = getTargets(config);
+    if (targets.length === 0) return;
+    var firstTarget = targets[0];
 
     var t = normalizeTrigger(config && config.trigger);
     var spacers = Array.prototype.slice.call(document.querySelectorAll(".demo-spacer"));
@@ -156,8 +216,7 @@
       }
     };
 
-    // 초기 상태는 항상 ready로(스크롤/클릭은 대기)
-    reset();
+    reset(config);
 
     if (t.type === "immediate") {
       run();
@@ -168,7 +227,7 @@
     if (t.type === "click") {
       var clickTarget = null;
       try {
-        clickTarget = t.selector ? document.querySelector(t.selector) : target;
+        clickTarget = t.clickSelector ? document.querySelector(t.clickSelector) : firstTarget;
       } catch (e) {}
       if (!clickTarget) {
         run();
@@ -214,13 +273,13 @@
           if (t.scrollDirection !== "both" && dir !== t.scrollDirection) continue;
           inView = true;
           run();
-          if (t.once) obs.unobserve(ent.target);
+          if (t.playOnce) obs.unobserve(ent.target);
         }
       },
-      { root: null, rootMargin: t.rootMargin, threshold: t.threshold }
+      { root: null, rootMargin: t.scrollEntryMargin, threshold: t.scrollVisibleRatio }
     );
 
-    obs.observe(target);
+    for (var oi = 0; oi < targets.length; oi++) obs.observe(targets[oi]);
     triggerCleanup = function () {
       try {
         obs.disconnect();
@@ -239,16 +298,22 @@
     }
   };
 
+  var applyResolved = function () {
+    if (!lastConfig) return;
+    var resolved = getResolvedConfig(lastConfig, window.innerWidth || document.documentElement.clientWidth);
+    applyConfig(resolved);
+  };
+
   var handleMessage = function (e) {
     var data = e && e.data;
     if (!data || typeof data !== "object") return;
     if (data.type !== "LAB_CONFIG_UPDATE") return;
 
     try {
-      var config = normalizeConfig(data.payload);
-      lastConfig = config;
-      applyConfig(config);
-      attachTrigger(config);
+      lastConfig = normalizeConfig(data.payload);
+      var resolved = getResolvedConfig(lastConfig, window.innerWidth || document.documentElement.clientWidth);
+      applyConfig(resolved);
+      attachTrigger(resolved);
     } catch (err) {
       safePostToParent({
         type: "LAB_ERROR",
@@ -267,8 +332,11 @@
   if (replayBtn) {
     replayBtn.addEventListener("click", function () {
       try {
-        if (lastConfig) applyConfig(lastConfig);
-        play();
+        if (lastConfig) {
+          var resolved = getResolvedConfig(lastConfig, window.innerWidth || document.documentElement.clientWidth);
+          applyConfig(resolved);
+        }
+        play(lastConfig);
       } catch (err) {
         safePostToParent({
           type: "LAB_ERROR",
@@ -279,12 +347,17 @@
   }
 
   // 초기 상태 1회
-  if (target) {
+  if (getTargets({}).length > 0) {
     var initial = normalizeConfig({});
     lastConfig = initial;
-    applyConfig(initial);
-    attachTrigger(initial);
+    var initialResolved = getResolvedConfig(initial, window.innerWidth || document.documentElement.clientWidth);
+    applyConfig(initialResolved);
+    attachTrigger(initialResolved);
   }
+
+  window.addEventListener("resize", function () {
+    applyResolved();
+  });
 
   // READY
   safePostToParent({ type: "LAB_READY", payload: { demoId: "fade" } });

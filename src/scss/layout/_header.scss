@@ -9,10 +9,10 @@
   z-index:50;
   width:100%;
   border-bottom:1px solid var(--color-border);
-  background:rgba(255,255,255,.75);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   backdrop-filter: blur(10px);
 }
-html[data-theme="dark"] .app-header{background:rgba(11,15,23,.75)}
+html[data-theme="dark"] .app-header{background: color-mix(in srgb, var(--color-bg) 88%, transparent)}
 
 .app-header-inner{
   max-width:120rem;
