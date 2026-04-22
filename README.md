@@ -28,6 +28,7 @@
 - **KRDS 토큰**: `src/krds-tokens.css`
 
 ## 폴더 구조
+```bash
 interaction-lab/
 ├── public/
 │   └── assets/
@@ -52,6 +53,7 @@ interaction-lab/
 │   └── CLAUDE.md                  # Claude Code 컨텍스트
 ├── index.html
 └── package.json
+```
 
 ## 실행
 
