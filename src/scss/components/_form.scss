@@ -3,6 +3,7 @@
   - KRDS 마크업 기반 입력/버튼 유틸
 ========================================================================== */
 
+@use "sass:map";
 @use "../base/mixins" as *;
 
 /* Label */
@@ -125,10 +126,10 @@ $switch-sizes: (
 );
 
 .krds-form-toggle-switch {
-  $default: map-get($switch-sizes, default);
-  --tg-w: #{map-get($default, w)};
-  --tg-h: #{map-get($default, h)};
-  --tg-knob: #{map-get($default, knob)};
+  $default: map.get($switch-sizes, default);
+  --tg-w: #{map.get($default, w)};
+  --tg-h: #{map.get($default, h)};
+  --tg-knob: #{map.get($default, knob)};
   --tg-pad: 0.2rem;
   --tg-shift: calc(var(--tg-w) - var(--tg-knob) - (var(--tg-pad) * 2));
   
@@ -139,9 +140,9 @@ $switch-sizes: (
   @each $size, $values in $switch-sizes {
     @if $size != default {
       &.#{$size} {
-        --tg-w: #{map-get($values, w)};
-        --tg-h: #{map-get($values, h)};
-        --tg-knob: #{map-get($values, knob)};
+        --tg-w: #{map.get($values, w)};
+        --tg-h: #{map.get($values, h)};
+        --tg-knob: #{map.get($values, knob)};
       }
     }
   }

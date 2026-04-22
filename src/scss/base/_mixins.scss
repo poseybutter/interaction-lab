@@ -3,6 +3,8 @@
   - 재사용 가능한 SCSS mixin
 ========================================================================== */
 
+@use "sass:map";
+
 // 정사각형 요소
 @mixin square($size) {
   width: $size;
@@ -62,9 +64,9 @@
     )
   );
   
-  $size: map-get($sizes, $size-name);
-  height: map-get($size, height);
-  font-size: map-get($size, font-size);
+  $size: map.get($sizes, $size-name);
+  height: map.get($size, height);
+  font-size: map.get($size, font-size);
 }
 
 // 인풋 기본 스타일
@@ -195,7 +197,7 @@
     xlarge: var(--krds-icon--size-xlarge, 2.4rem)
   );
   
-  $size: map-get($sizes, $size-name);
+  $size: map.get($sizes, $size-name);
   width: $size;
   height: $size;
 }
