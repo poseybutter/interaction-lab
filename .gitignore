@@ -23,3 +23,10 @@ npm-debug.log*
 
 # Vite
 .vite/
+
+# 환경 변수 (비밀키·토큰은 여기만 두고 커밋하지 않음)
+.env
+.env.local
+.env.*.local
+# 예외: 팀원이 복사할 템플릿만 커밋
+!.env.example
