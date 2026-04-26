@@ -43,3 +43,23 @@ export const motionTokens = {
     easeSpring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
     staggerDefault: 0.1,
 };
+
+export const lightColors = {
+    purple:      "#6529DF",
+    purpleLight: "#8B5CF6",
+    purpleDim:   "#EDE5FF",
+    purpleAlpha: (a) => `rgba(101, 41, 223, ${a})`,
+    bg:          "#FFFFFF",
+    surface:     "#F7F5FF",
+    surfaceHover:"#EDE5FF",
+    border:      "rgba(101, 41, 223, 0.15)",
+    borderHover: "rgba(101, 41, 223, 0.4)",
+    borderSubtle:"rgba(101, 41, 223, 0.08)",
+    text:        "#1A1030",
+    textMuted:   "#6B5C8A",
+    textDim:     "#A898C0",
+    green:       "#16A34A",
+    amber:       "#D97706",
+    red:         "#DC2626",
+    blue:        "#2563EB",
+  }
